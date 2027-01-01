@@ -19,7 +19,7 @@
   body {
     margin: 0; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; color: var(--ink); user-select: none;
     font: 17px/1.45 "Sitka Text", Constantia, Georgia, serif;
-    /* grão de papel */
+    /* paper grain */
     background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .29 0 0 0 0 .17 0 0 0 .22 -.06'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
   }
   button, input { font: inherit; color: inherit; border-radius: 12px; border: 1px solid var(--line) }
@@ -61,7 +61,7 @@
   #grid { flex: 1; min-height: 0; display: grid; gap: 14px; padding: 0 20px; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr) }
   #empty { flex: 1; display: grid; place-content: center; padding: 16px; text-align: center; color: var(--soft) }
   #empty p { margin: 0; max-width: 32ch; font: italic 22px/1.45 "Sitka Heading", Constantia, Georgia, serif }
-  /* cada tela é uma foto colada no papel */
+  /* each screen is a photo mounted on paper */
   figure { --frame: 8px; margin: 0; position: relative; min-width: 0; min-height: 0; background: var(--sheet); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden }
   figure video { position: absolute; inset: var(--frame); width: calc(100% - 2 * var(--frame)); height: calc(100% - 2 * var(--frame)); object-fit: contain; background: #2b231d; border-radius: 9px }
   figure:fullscreen { --frame: 0px; border: 0; border-radius: 0 }
@@ -73,27 +73,33 @@
   .tools { position: absolute; top: 16px; right: 16px; display: flex; gap: 6px; opacity: 0; transition: opacity .15s }
   figure:hover .tools, figure:focus-within .tools, .tools.muted { opacity: 1 }
   .tools button { padding: 8px; border-radius: 10px }
+  .sound { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet) }
+  .sound button { border: 0 }
+  .sound input { width: 96px; margin: 0 12px 0 4px; padding: 0; border: 0; background: none; accent-color: var(--clay); cursor: pointer }
   #grid.focused { grid-template-columns: repeat(var(--small), minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) 128px }
   #grid.focused figure { grid-row: 2; width: 100%; max-width: 224px; justify-self: center }
   #grid.focused figure.big { grid-row: 1; grid-column: 1 / -1; max-width: none }
   #grid.focused figure:not(.big) .tools { display: none }
   #status { min-height: 25px; margin: 8px 20px 0; text-align: center; color: var(--soft); font-style: italic }
   #bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 8px 20px 20px }
+  #stream { display: flex; gap: 10px }
+  #stream[hidden] { display: none }
+  select { font: inherit; color: inherit; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); cursor: pointer }
   @media (prefers-reduced-motion: reduce) { button, .tools { transition: none } }
 </style>
 
 <form id="start">
   <h1 data-t="title"></h1>
   <label><span data-t="yourName"></span> <input id="name" maxlength="24" autocomplete="off" spellcheck="false" autofocus></label>
-  <button id="create" class="main" data-t="create"></button>
+  <button id="create" data-tip="tipCreate" class="main" data-t="create"></button>
   <div id="or" data-t="or"></div>
   <div id="row">
     <input id="code" data-hint="paste" autocomplete="off" spellcheck="false">
-    <button id="enter" data-t="join"></button>
+    <button id="enter" data-tip="tipJoin" data-t="join"></button>
   </div>
   <p id="error" role="alert"></p>
-  <div id="update" hidden><span id="news"></span><button id="upgrade" type="button" data-t="update"></button></div>
-  <div id="foot"><small id="version"></small><button id="lang" type="button"></button></div>
+  <div id="update" hidden><span id="news"></span><button id="upgrade" data-tip="tipUpdate" type="button" data-t="update"></button></div>
+  <div id="foot"><small id="version"></small><button id="lang" data-tip="tipLang" type="button"></button></div>
 </form>
 
 <div id="room" hidden>
@@ -104,9 +110,17 @@
   <p id="status" role="status"></p>
   <div id="bar">
     <button id="share" class="main"></button>
-    <button id="switch" hidden data-t="change"></button>
-    <button id="copy"></button>
-    <button id="leave" data-t="leave"></button>
+    <button id="switch" data-tip="tipChange" hidden data-t="change"></button>
+    <div id="stream" hidden>
+      <select id="quality" data-tip="tipQuality" data-label="quality">
+        <option value="480">480p</option><option value="720">720p</option><option value="1080" selected>1080p</option><option value="0" data-t="original"></option>
+      </select>
+      <select id="fps" data-tip="tipFps" data-label="fps">
+        <option value="15">15 FPS</option><option value="30" selected>30 FPS</option><option value="60">60 FPS</option>
+      </select>
+    </div>
+    <button id="copy" data-tip="tipCopy"></button>
+    <button id="leave" data-tip="tipLeave" data-t="leave"></button>
   </div>
 </div>
 
@@ -123,7 +137,7 @@ const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.c
 const icon = name => $('i-' + name).content.cloneNode(true)
 const $ = id => document.getElementById(id)
 
-// ---------- textos ----------
+// ---------- text ----------
 const TEXT = {
   pt: {
     title: 'P2P Screen Share', yourName: 'Seu nome', create: 'Criar sala', or: 'ou entre em uma', paste: 'Cole o código (Ctrl+V)', join: 'Entrar',
@@ -136,7 +150,12 @@ const TEXT = {
     wait: 'Esperando quem criou a sala deixar você entrar…', refused: 'Seu pedido para entrar foi recusado.', removed: 'Você foi removido da sala.',
     connecting: 'Conectando…', blocked: n => `Não deu para conectar direto com ${n}: uma das redes bloqueia P2P`,
     noCapture: 'Não foi possível capturar a tela', noSound: 'O som parou: troque a tela ou compartilhe de novo', discords: 'Som pausado: há mais de um Discord aberto, feche um',
-    expandMine: 'Expandir sua tela', expand: n => 'Expandir tela de ' + n, full: 'Tela cheia', unmute: 'Ligar som', mute: 'Silenciar',
+    expandMine: 'Expandir sua tela', expand: n => 'Expandir tela de ' + n, full: 'Tela cheia', quality: 'Qualidade da transmissão', original: 'Original', fps: 'Quadros por segundo', unmute: 'Ligar som', mute: 'Silenciar', volume: n => 'Volume de ' + n,
+    tipCreate: 'Abre uma sala nova e gera um código para você mandar', tipJoin: 'Pede para entrar na sala do código colado', tipUpdate: 'Baixa a versão nova e reabre o programa',
+    tipShare: 'Escolher um monitor, uma janela ou uma aba para mostrar', tipStop: 'Ninguém mais vê a sua tela', tipChange: 'Mostrar outro monitor, janela ou aba',
+    tipQuality: 'Qualidade: maior fica mais nítido e gasta mais internet', tipFps: 'Quadros por segundo: 60 para jogos e vídeos, 15 para economizar internet',
+    tipCopy: 'Mande para quem você quer na sala. Você ainda aprova cada pessoa', tipLeave: 'Sair da sala e parar de compartilhar', tipLang: 'Switch to English',
+    tipAllow: 'Deixar entrar e ver as telas', tipRefuse: 'Não deixar entrar',
     pip: 'Janelinha por cima de tudo', noPip: 'Não deu para abrir a janelinha. Tente de novo quando a imagem aparecer',
     version: v => 'versão ' + v, news: v => `Nova versão ${v} disponível`, update: 'Atualizar', updating: 'Atualizando… o programa vai reabrir sozinho',
     mismatch: 'O arquivo baixado não confere. Tente de novo em alguns minutos', failed: 'Não deu para atualizar. Veja a internet e se a pasta do programa permite gravação'
@@ -152,7 +171,12 @@ const TEXT = {
     wait: 'Waiting for the room creator to let you in…', refused: 'Your request to join was declined.', removed: 'You were removed from the room.',
     connecting: 'Connecting…', blocked: n => `Could not connect directly to ${n}: one of the networks blocks P2P`,
     noCapture: 'Could not capture the screen', noSound: 'Sound stopped: change the screen or share again', discords: 'Sound paused: more than one Discord is open, close one',
-    expandMine: 'Expand your screen', expand: n => `Expand ${n}'s screen`, full: 'Full screen', unmute: 'Unmute', mute: 'Mute',
+    expandMine: 'Expand your screen', expand: n => `Expand ${n}'s screen`, full: 'Full screen', quality: 'Stream quality', original: 'Original', fps: 'Frames per second', unmute: 'Unmute', mute: 'Mute', volume: n => `${n}'s volume`,
+    tipCreate: 'Opens a new room and makes a code for you to send', tipJoin: 'Asks to join the room of the pasted code', tipUpdate: 'Downloads the new version and reopens the app',
+    tipShare: 'Pick a monitor, window or tab to show', tipStop: 'Nobody will see your screen anymore', tipChange: 'Show another monitor, window or tab',
+    tipQuality: 'Quality: higher is sharper and uses more internet', tipFps: 'Frames per second: 60 for games and video, 15 to save internet',
+    tipCopy: 'Send it to the people you want in the room. You still approve each one', tipLeave: 'Leave the room and stop sharing', tipLang: 'Mudar para português',
+    tipAllow: 'Let them in to see the screens', tipRefuse: 'Keep them out',
     pip: 'Floating window on top', noPip: 'Could not open the floating window. Try again once the picture appears',
     version: v => 'version ' + v, news: v => `Version ${v} is available`, update: 'Update', updating: 'Updating… the app will reopen by itself',
     mismatch: 'The downloaded file does not match. Try again in a few minutes', failed: 'Could not update. Check your connection and that the app folder is writable'
@@ -164,6 +188,7 @@ function translate() {
   document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en'
   document.title = t('title')
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t)
+  for (const e of document.querySelectorAll('[data-tip]')) e.title = t(e.dataset.tip)
   for (const e of document.querySelectorAll('[data-label]')) e.ariaLabel = t(e.dataset.label)
   for (const e of document.querySelectorAll('[data-hint]')) e.placeholder = e.ariaLabel = t(e.dataset.hint)
   $('copy').textContent = t(copyLabel)
@@ -174,33 +199,34 @@ const enc = new TextEncoder(), dec = new TextDecoder()
 const b64 = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
 const unb64 = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
 const random = n => b64(crypto.getRandomValues(new Uint8Array(n)))
-const helper = location.hostname === 'localhost'   // aberta pelo P2PScreenShare.exe
+const helper = location.hostname === 'localhost'   // opened by P2PScreenShare.exe
 
 let me, pair, pub, box, boxPub, code, hostId, secret, key, topic, myName, goodbye, stream = null, problem = '', focus = null, myTile = null, sound = null
-const relays = new Set()   // relays prontos
-const seen = new Set()     // descarta repetidas (vários relays / replay)
+const relays = new Set()   // relays that are ready
+const seen = new Set()     // drops repeats (several relays / replay)
 const links = new Map()    // sid -> { pc, peer, out, tile }
-const people = new Map()   // participante -> { name, live, at, key }
+const volumes = new Map()  // participant -> volume chosen on this PC only
+const people = new Map()   // participant -> { name, live, at, key }
 
-// Aprovação: só quem criou a sala decide, e o código traz o id dele.
-// A chave do código serve só para bater na porta. Nomes, telas e tudo mais usam a chave do grupo,
-// que o dono entrega cifrada a cada aprovado e troca quando remove alguém.
-const DOOR = new Set(['knock', 'beacon', 'grant', 'refused', 'bye', 'gone'])   // nunca levam nome nem quem está na sala
+// Approval: only the room creator (host) decides, and the code carries the host id.
+// The key in the code only lets someone knock. Names, screens and everything else use the group key,
+// which the host hands, encrypted, to each approved person and replaces when removing someone.
+const DOOR = new Set(['knock', 'beacon', 'grant', 'refused', 'bye', 'gone'])   // never carry names or who is in the room
 let group = null, groupRaw = '', hostKey = null, lastBeacon = 0
-const memberKeys = new Map()   // só no dono: aprovado -> chave pública
+const memberKeys = new Map()   // host only: approved person -> public key
 let approved = new Set(), version = 0, notice = ''
-const waiting = new Map()  // só no dono: pedidos para entrar
+const waiting = new Map()  // host only: requests to join
 const refused = new Set()
 const isHost = () => me === hostId
 const isIn = id => id === hostId || approved.has(id)
 
-// ---------- mensagens cifradas (AES-256-GCM) e assinadas (ECDSA P-256) ----------
-// O id de cada pessoa é o hash da chave pública dela: quem tem o código não consegue falar em nome de outro.
-// Pacote: iv (12) + cifrado[ chave pública (65) + assinatura de iv+texto (64) + texto ]
+// ---------- encrypted (AES-256-GCM) and signed (ECDSA P-256) messages ----------
+// Each person's id is the hash of their public key, so holding the code is not enough to speak for someone else.
+// Packet: iv (12) + encrypted[ public key (65) + signature of iv+text (64) + text ]
 const ECDSA = { name: 'ECDSA', namedCurve: 'P-256', hash: 'SHA-256' }
 const join = (...parts) => new Uint8Array(parts.flatMap(p => [...p]))
 const idOf = async raw => b64(new Uint8Array(await crypto.subtle.digest('SHA-256', raw)).slice(0, 18))
-// Dados de conexão (que contêm IPs) vão cifrados só para o destinatário: nem outro portador do código lê.
+// Connection data (which contains IPs) is encrypted for its recipient only: no other code holder can read it.
 const ECDH = { name: 'ECDH', namedCurve: 'P-256' }
 async function shared(theirKey) {
   const theirs = await crypto.subtle.importKey('raw', unb64(String(theirKey)), ECDH, false, [])
@@ -223,10 +249,10 @@ async function seal(msg) {
 const post = sealed => { const packet = mqtt(0x30, str(topic), sealed); for (const ws of relays) if (ws.readyState === 1) ws.send(packet) }
 const send = async msg => { if (group || DOOR.has(msg.t)) post(await seal(msg)) }
 const MAX_PEOPLE = 16, MAX_RATE = 40
-const rate = new Map()     // mensagens por pessoa nos últimos 10 s
+const rate = new Map()     // messages per person in the last 10 s
 let queue = Promise.resolve(), pending = 0
 function receive(data) {
-  if (pending > 300) return          // enxurrada: descarta
+  if (pending > 300) return          // flood: drop
   pending++
   queue = queue.then(() => open(data)).catch(() => {}).finally(() => pending--)
 }
@@ -246,11 +272,11 @@ async function open(data) {
   const theirs = await crypto.subtle.importKey('raw', raw, ECDSA, false, ['verify'])
   if (!await crypto.subtle.verify(ECDSA, theirs, sig, join(iv, text))) return
   const m = JSON.parse(dec.decode(text))
-  if (DOOR.has(m.t) === inside) return     // mensagem de dentro precisa da chave do grupo
+  if (DOOR.has(m.t) === inside) return     // inside messages require the group key
   if (!m.to || m.to === me) await handle({ ...m, from })
 }
 
-// ---------- cliente MQTT mínimo ----------
+// ---------- minimal MQTT client ----------
 const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b] }
 function mqtt(type, ...parts) {
   const body = parts.flatMap(p => [...p]), len = []
@@ -263,7 +289,7 @@ function connect(url, wait = 1000) {
   ws.binaryType = 'arraybuffer'
   let buf = new Uint8Array(), ping
   ws.onopen = async () => {
-    // Se a janela fechar de repente, o próprio relay publica o "gone" por nós.
+    // If the window closes abruptly, the relay itself publishes "gone" for us.
     const will = await seal({ t: 'gone' })
     if (ws.readyState !== 1) return
     ws.send(mqtt(0x10, str('MQTT'), [4, 6, 0, 120], str('t' + random(12)), str(topic), [will.length >> 8, will.length & 255], will))
@@ -289,23 +315,23 @@ function connect(url, wait = 1000) {
   }
   ws.onclose = () => {
     clearInterval(ping); relays.delete(ws); render()
-    announce()                             // caiu só este relay: avisa pelos outros que continuamos aqui
+    announce()                             // only this relay dropped: tell the others we are still here
     setTimeout(connect, wait, url, Math.min(wait * 2, 30000))
   }
 }
 
-// ---------- WebRTC: uma conexão de mão única por espectador ----------
+// ---------- WebRTC: one one-way connection per viewer ----------
 function link(sid, peer, out) {
   const pc = new RTCPeerConnection(ICE), l = { pc, peer, out }
   links.set(sid, l)
   const timer = setTimeout(() => {
     if (pc.connectionState === 'connected') return
-    // Quem fechou a janela também cai aqui; só avisa se a pessoa chegou a responder.
+    // People who closed the window also end up here; only warn if they had answered.
     if (pc.remoteDescription) problem = t('blocked', nameOf(peer))
     drop(sid)
   }, 30000)
   pc.onconnectionstatechange = () => {
-    if (pc.connectionState === 'connected') { clearTimeout(timer); problem = '' }
+    if (pc.connectionState === 'connected') { clearTimeout(timer); problem = ''; if (out) tune(l) }
     if (/failed|closed/.test(pc.connectionState)) drop(sid)
     prune()
     render()
@@ -322,7 +348,7 @@ function drop(sid) {
   if (!l) return
   links.delete(sid); l.pc.close(); l.tile?.remove(); render()
 }
-// Espera os candidatos de rede para mandar tudo numa mensagem só (relays podem trocar a ordem).
+// Waits for the network candidates to send everything in one message (relays may reorder).
 async function localSdp(pc) {
   await pc.setLocalDescription()
   if (pc.iceGatheringState !== 'complete') await new Promise(done => {
@@ -347,7 +373,7 @@ async function setGroup(raw) {
   group = await crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', false, ['encrypt', 'decrypt'])
   groupRaw = raw
 }
-// Quem está dentro dá sinal de vida; quem está fora bate na porta, com o nome cifrado só para o dono.
+// People inside send a sign of life; people outside knock, with their name encrypted for the host only.
 async function announce() {
   if (isIn(me)) { send({ t: 'hello' }); if (isHost()) grantAll() }
   else if (!notice) send({ t: 'knock', who: hostKey ? await wrap(hostKey, myName) : undefined })
@@ -367,7 +393,7 @@ async function granted(m) {
   for (const id of [...people.keys()]) if (!isIn(id)) forget(id)
   if (!before) {
     notice = ''
-    send({ t: 'hello' }); setTimeout(() => send({ t: 'hello' }), 1500)   // a segunda cobre quem ainda não recebeu a lista
+    send({ t: 'hello' }); setTimeout(() => send({ t: 'hello' }), 1500)   // the second one covers anyone who has not received the list yet
   }
   render()
 }
@@ -379,9 +405,9 @@ function kickedOut() {
   render()
 }
 async function knocked(m) {
-  if (approved.has(m.from)) return grant(m.from)             // já aprovado, mas a resposta se perdeu
+  if (approved.has(m.from)) return grant(m.from)             // already approved, but the answer got lost
   if (refused.has(m.from)) return send({ t: 'refused', to: m.from })
-  if (!m.who) {                                              // ainda não tem a chave do dono para cifrar o nome
+  if (!m.who) {                                              // does not have the host key to encrypt the name yet
     if (Date.now() - lastBeacon > 500) { lastBeacon = Date.now(); send({ t: 'beacon' }) }
     return
   }
@@ -400,10 +426,10 @@ async function remove(id) {
   approved.delete(id); memberKeys.delete(id); refused.add(id)
   forget(id)
   send({ t: 'refused', to: id })
-  await setGroup(random(32))               // o removido não lê mais nada daqui em diante
+  await setGroup(random(32))               // the removed person cannot read anything from here on
   grantAll()
 }
-// Só texto visível: sem caracteres de controle nem os que invertem a escrita.
+// Visible text only: no control characters or ones that reverse the writing direction.
 const clean = name => String(name ?? '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, 24) || t('noName')
 function prune() {
   for (const [id, p] of waiting) if (Date.now() - p.at > 35000) { waiting.delete(id); render() }
@@ -412,7 +438,7 @@ function prune() {
 async function handle(m) {
   const fromHost = m.from === hostId
   if (m.t === 'bye') { waiting.delete(m.from); return forget(m.from) }
-  if (m.t === 'gone') {                    // pode ter sido só um relay: espera sinal de vida antes de remover
+  if (m.t === 'gone') {                    // may be just one relay: wait for a sign of life before removing
     const p = people.get(m.from)
     waiting.delete(m.from); render()
     if (p) { p.at = 0; setTimeout(prune, 4000) }
@@ -430,7 +456,7 @@ async function handle(m) {
   const isNew = !people.has(m.from)
   people.set(m.from, { name: clean(m.name), live: !!m.live, at: Date.now(), key: m.key })
   render()
-  if (isNew && !m.to) send({ t: 'hello', to: m.from })   // quem chega já recebe os nomes de todos
+  if (isNew && !m.to) send({ t: 'hello', to: m.from })   // newcomers get everyone's name right away
   if (m.sid !== undefined && !/^[\w-]{16}$/.test(m.sid)) return
   const l = links.get(m.sid)
   const sdp = async type => ({ type, sdp: await unwrap(m.key, m.sdp) })
@@ -447,7 +473,7 @@ async function handle(m) {
   if (m.t === 'stop' && !l.out) drop(m.sid)
 }
 
-// ---------- telas ----------
+// ---------- screens ----------
 function button(cls, label, pic, onclick) {
   const b = document.createElement('button')
   b.className = cls; b.title = b.ariaLabel = label; if (pic) b.append(icon(pic)); b.onclick = onclick
@@ -460,13 +486,13 @@ function tile(peer, media, name) {
   caption.textContent = mine ? t('yours') : name
   tools.className = 'tools'
   v.autoplay = v.playsInline = true
-  // Não há botão de pausa: se a janelinha pausar o vídeo ao fechar, ele volta a tocar.
+  // There is no pause button: if closing the floating window pauses the video, resume it.
   v.onpause = () => v.isConnected && v.play().catch(() => {})
-  v.muted = mine || !!sound              // nunca toca o próprio som, nem devolve o dos outros
+  v.muted = mine || !!sound              // never plays our own sound, nor sends other people's back
   if (sound && !mine) v.dataset.auto = 1
   v.srcObject = media
   const full = () => document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen()
-  // Clicar expande; clicar de novo volta. Com uma tela só, vai para tela cheia.
+  // Click expands, click again goes back. With a single screen, it goes full screen.
   const expand = button('expand', mine ? t('expandMine') : t('expand', name), '', () => {
     if (document.fullscreenElement || $('grid').childElementCount === 1) return full()
     focus = focus === peer ? null : peer
@@ -474,14 +500,26 @@ function tile(peer, media, name) {
   })
   expand.title = ''
   if (!mine && media.getAudioTracks().length) {
-    const mute = button('mute', '', '', () => { delete v.dataset.auto; v.muted = !v.muted })
+    const sound = document.createElement('div'), slider = document.createElement('input')
+    const mute = button('mute', '', '', () => {
+      delete v.dataset.auto
+      v.muted = !v.muted
+      if (!v.muted && !v.volume) v.volume = 1
+    })
+    sound.className = 'sound'
+    slider.type = 'range'; slider.min = 0; slider.max = 100
+    slider.title = slider.ariaLabel = t('volume', name)
+    slider.oninput = () => { delete v.dataset.auto; v.volume = slider.value / 100; v.muted = !v.volume; volumes.set(peer, v.volume) }
+    v.volume = volumes.get(peer) ?? 1
     const show = () => {
       mute.replaceChildren(icon(v.muted ? 'muted' : 'sound'))
       mute.title = mute.ariaLabel = v.muted ? t('unmute') : t('mute')
+      slider.value = v.muted ? 0 : Math.round(v.volume * 100)
       tools.classList.toggle('muted', v.muted)
     }
     v.onvolumechange = show; show()
-    tools.append(mute)
+    sound.append(mute, slider)
+    tools.append(sound)
   }
   if (document.pictureInPictureEnabled) tools.append(button('pip', t('pip'), 'pip', async () => {
     try { document.pictureInPictureElement === v ? await document.exitPictureInPicture() : await v.requestPictureInPicture() }
@@ -502,7 +540,7 @@ function stop() {
   for (const [sid, l] of links) if (l.out) { send({ t: 'stop', to: l.peer, sid }); drop(sid) }
   render()
 }
-// Só refaz a lista quando muda, para não atrapalhar um clique no meio.
+// Only rebuilds the list when it changes, so it never disturbs a click in progress.
 function list(id, items, make) {
   const state = JSON.stringify(items.map(([key, p]) => [key, p.name, p.live]))
   if ($(id).dataset.state === state) return
@@ -524,11 +562,12 @@ function render() {
     const li = document.createElement('li'), text = document.createElement('span')
     const yes = button('main', t('allow'), '', () => decide(id, true)), no = button('', t('refuse'), '', () => decide(id, false))
     text.textContent = t('wants', p.name); yes.textContent = t('allow'); no.textContent = t('refuse')
+    yes.title = t('tipAllow'); no.title = t('tipRefuse')
     li.append(text, yes, no)
     return li
   })
   const first = waiting.values().next().value
-  document.title = first ? t('wants', first.name) : t('title')   // aparece na barra de tarefas
+  document.title = first ? t('wants', first.name) : t('title')   // shows in the taskbar
   const tiles = [...$('grid').children], big = tiles.length > 1 && tiles.find(t => t.dataset.peer === focus)
   const columns = Math.ceil(Math.sqrt(tiles.length))
   $('grid').hidden = !tiles.length
@@ -539,8 +578,9 @@ function render() {
   for (const t of tiles) t.classList.toggle('big', t === big)
   $('hint').textContent = notice || !inside ? notice || t('wait') : people.size ? t('quiet') : t('alone')
   $('share').textContent = stream ? t('stop') : t('share')
+  $('share').title = stream ? t('tipStop') : t('tipShare')
   $('share').className = stream ? 'stop' : 'main'
-  $('switch').hidden = !stream
+  $('switch').hidden = $('stream').hidden = !stream
   $('share').hidden = !inside || !navigator.mediaDevices?.getDisplayMedia
   $('copy').hidden = !inside
   const connected = relays.size || [...links.values()].some(l => l.pc.connectionState === 'connected')
@@ -548,18 +588,18 @@ function render() {
 }
 addEventListener('resize', render)
 
-// ---------- compartilhar ----------
-// Som do PC sem o Discord, vindo do P2PScreenShare.exe (PCM estéreo, 48 kHz, 16 bits).
+// ---------- sharing ----------
+// PC sound without Discord, coming from P2PScreenShare.exe (stereo PCM, 48 kHz, 16 bit).
 function pcSound() {
   const ctx = new AudioContext({ sampleRate: 48000 }), out = ctx.createMediaStreamDestination()
-  const ws = new WebSocket('ws://' + location.host + location.pathname + 'som')
+  const ws = new WebSocket('ws://' + location.host + location.pathname + 'sound')
   let next = 0, closed = false
   ws.binaryType = 'arraybuffer'
   ws.onmessage = e => {
-    if (typeof e.data === 'string') { problem = e.data && t('discords'); return render() }   // aviso do programa
+    if (typeof e.data === 'string') { problem = e.data && t('discords'); return render() }   // notice from the program
     const pcm = new Int16Array(e.data), n = pcm.length / 2, now = Math.ceil(ctx.currentTime * 48000)
-    if (!n || next > now + 14400) return        // atrasou mais de 300 ms: descarta
-    if (next < now) next = now + 2880           // folga de 60 ms contra engasgos
+    if (!n || next > now + 14400) return        // more than 300 ms behind: drop
+    if (next < now) next = now + 2880           // 60 ms of slack against stutter
     const buf = ctx.createBuffer(2, n, 48000)
     for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) d[i] = pcm[i * 2 + c] / 32768 }
     const src = ctx.createBufferSource()
@@ -569,29 +609,49 @@ function pcSound() {
   ctx.resume()
   return { track: out.stream.getAudioTracks()[0], close() { closed = true; ws.close(); ctx.close() } }
 }
-// O navegador abre o seletor de monitor, janela ou aba. Cancelar mantém a transmissão atual.
+// Quality and frame rate apply to everyone watching and can change without restarting the stream.
+// The bitrate ceiling is per viewer: each one gets a separate copy.
+function tune(l) {
+  const sender = l.pc.getSenders().find(s => s.track?.kind === 'video'), params = sender?.getParameters()
+  if (!params?.encodings?.length) return
+  const mbps = { 480: 1.5, 720: 3, 1080: 5, 0: 10 }[$('quality').value] * { 15: .6, 30: 1, 60: 1.6 }[$('fps').value]
+  params.encodings[0].maxBitrate = mbps * 1e6
+  params.encodings[0].maxFramerate = +$('fps').value
+  sender.setParameters(params).catch(() => {})
+}
+function adjust() {
+  const track = stream?.getVideoTracks()[0], height = +$('quality').value || 4320, fps = +$('fps').value
+  if (!track) return
+  // "Original" needs an explicit high ceiling: with none, the browser shrinks the picture.
+  track.contentHint = fps === 60 ? 'motion' : ''   // 60 FPS favours smoothness; otherwise, sharp text
+  track.applyConstraints({ frameRate: { max: fps }, height: { max: height }, width: { max: 7680 } }).catch(() => {})
+  for (const l of links.values()) if (l.out) tune(l)
+}
+$('quality').onchange = $('fps').onchange = adjust
+// The browser opens the monitor, window or tab picker. Cancelling keeps the current stream.
 async function share() {
   let picked
   try {
     picked = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { max: 30 } }, audio: !helper,
+      video: { frameRate: { max: 60 } }, audio: !helper,
       monitorTypeSurfaces: 'include', surfaceSwitching: 'include', selfBrowserSurface: 'exclude', systemAudio: 'exclude', windowAudio: 'window'
     })
   } catch (e) {
     if (e.name !== 'NotAllowedError') { problem = t('noCapture'); render() }
     return
   }
-  if (!isIn(me)) return picked.getTracks().forEach(t => t.stop())   // removido com o seletor aberto
+  if (!isIn(me)) return picked.getTracks().forEach(t => t.stop())   // removed while the picker was open
   stop()
   problem = ''
-  // Som de monitor ou janela pode trazer o Discord junto: sem o programa, só aceita som de aba.
+  // Monitor or window sound may include Discord: without the program, only tab sound is accepted.
   if (picked.getVideoTracks()[0].getSettings().displaySurface !== 'browser') for (const t of picked.getAudioTracks()) { t.stop(); picked.removeTrack(t) }
   if (helper) {
     sound = pcSound()
     picked.addTrack(sound.track)
-    for (const v of document.querySelectorAll('video')) if (!v.muted) { v.dataset.auto = 1; v.muted = true }   // senão o som dos outros voltaria para eles
+    for (const v of document.querySelectorAll('video')) if (!v.muted) { v.dataset.auto = 1; v.muted = true }   // otherwise other people's sound would go back to them
   }
   stream = picked
+  adjust()
   myTile = tile(me, picked)
   picked.getVideoTracks()[0].onended = () => stream === picked && stop()
   send({ t: 'live' })
@@ -600,9 +660,9 @@ async function share() {
 $('share').onclick = () => stream ? stop() : share()
 $('switch').onclick = share
 
-// ---------- entrar e sair ----------
+// ---------- join and leave ----------
 const hosted = location.protocol === 'https:', copyLabel = hosted ? 'copyLink' : 'copyCode'
-const readCode = text => text.trim().match(/(?:^|#)([\w-]{46})$/)?.[1]   // aceita o código ou o link inteiro
+const readCode = text => text.trim().match(/(?:^|#)([\w-]{46})$/)?.[1]   // accepts the code or the whole link
 function complain(input, text) { $('error').textContent = text; input.focus() }
 $('start').oninput = () => $('error').textContent = ''
 $('start').onsubmit = e => {
@@ -612,31 +672,32 @@ $('start').onsubmit = e => {
   if (joining && !pasted) return complain($('code'), $('code').value ? t('badCode') : t('needCode'))
   enterRoom(name, pasted)
 }
-// Enter entra na sala se já houver um código colado.
+// Enter joins the room if a code is already pasted.
 $('start').onkeydown = e => {
   if (e.key === 'Enter' && e.target.tagName === 'INPUT' && (e.target === $('code') || $('code').value)) { e.preventDefault(); $('start').requestSubmit($('enter')) }
 }
 async function enterRoom(name, pasted) {
   myName = name
-  pair = await crypto.subtle.generateKey(ECDSA, false, ['sign', 'verify'])   // nova a cada entrada; a privada não sai daqui
+  pair = await crypto.subtle.generateKey(ECDSA, false, ['sign', 'verify'])   // new on every join; the private key never leaves here
   pub = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))
   box = await crypto.subtle.generateKey(ECDH, false, ['deriveKey'])
   boxPub = b64(new Uint8Array(await crypto.subtle.exportKey('raw', box.publicKey)))
   me = await idOf(pub)
-  code = pasted || random(16) + me         // segredo de 128 bits (22 letras) + id de quem criou (24)
+  code = pasted || random(16) + me         // 128-bit secret (22 characters) + host id (24)
   secret = code.slice(0, 22); hostId = code.slice(22)
   $('start').hidden = true; $('room').hidden = false
   if (hosted) history.replaceState(null, '', '#' + code)
   render()
   const base = await crypto.subtle.importKey('raw', enc.encode(secret), 'HKDF', false, ['deriveKey', 'deriveBits'])
   const hkdf = info => ({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: enc.encode(info) })
+  // These labels are part of the protocol: changing them would split rooms between versions.
   key = await crypto.subtle.deriveKey(hkdf('mensagens'), base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
   topic = 'sala/' + [...new Uint8Array(await crypto.subtle.deriveBits(hkdf('topico'), base, 128))].map(b => b.toString(16).padStart(2, '0')).join('')
   if (isHost()) await setGroup(random(32))
-  goodbye = await seal({ t: 'bye' })       // pronta antes: ao fechar a janela não dá tempo de cifrar
+  goodbye = await seal({ t: 'bye' })       // made in advance: there is no time to encrypt while closing
   RELAYS.forEach(url => connect(url))
   setInterval(() => {
-    announce()                             // recupera sozinho mensagens ou conexões perdidas
+    announce()                             // recovers lost messages or connections by itself
     prune(); rate.clear()
   }, 10000)
 }
@@ -653,12 +714,12 @@ addEventListener('pagehide', () => { if (goodbye) post(goodbye); for (const l of
 addEventListener('pageshow', e => e.persisted && location.reload())
 if (readCode(location.hash)) $('code').value = readCode(location.hash)
 
-// ---------- atualização (só no P2PScreenShare.exe) ----------
-// Aparece só na tela inicial, para nunca derrubar uma sala no meio.
+// ---------- update (P2PScreenShare.exe only) ----------
+// Shown only on the start screen, so it never takes down a room in progress.
 async function checkUpdate() {
   if (!helper || $('start').hidden || $('upgrade').disabled) return
   try {
-    const [current, next] = (await (await fetch(location.pathname + 'versao')).text()).split('|')
+    const [current, next] = (await (await fetch(location.pathname + 'version')).text()).split('|')
     $('version').textContent = t('version', current)
     $('update').hidden = !next
     $('news').textContent = t('news', next)
@@ -669,17 +730,17 @@ $('upgrade').onclick = async () => {
   $('upgrade').disabled = true
   $('news').textContent = t('updating')
   try {
-    const reply = await fetch(location.pathname + 'atualizar', { method: 'POST' })
+    const reply = await fetch(location.pathname + 'update', { method: 'POST' })
     if (!reply.ok) { $('error').textContent = t(await reply.text() === 'mismatch' ? 'mismatch' : 'failed'); $('upgrade').disabled = false }
-  } catch {}   // a janela fechou: está reiniciando
+  } catch {}   // the window closed: it is restarting
 }
 
-// ---------- sem cara de navegador ----------
+// ---------- no browser feel ----------
 addEventListener('contextmenu', e => e.preventDefault())
 addEventListener('dragover', e => e.preventDefault())
 addEventListener('drop', e => e.preventDefault())
 if (helper) addEventListener('keydown', e => {
-  const command = e.ctrlKey && !e.altKey && !/^[acvxz]$/i.test(e.key)   // sobra copiar, colar, recortar, desfazer
+  const command = e.ctrlKey && !e.altKey && !/^[acvxz]$/i.test(e.key)   // keeps copy, paste, cut, undo
   if (command || (e.ctrlKey && e.shiftKey) || /^F([1-9]|10|12)$/.test(e.key) || (e.altKey && /^Arrow/.test(e.key))) e.preventDefault()
 }, true)
 </script>
