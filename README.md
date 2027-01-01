@@ -4,7 +4,7 @@ Português · [English](README.en.md)
 
 **Compartilhe a tela do PC com os amigos direto de um computador para o outro (P2P).** Grátis, sem conta, sem instalar. Uma alternativa leve ao compartilhamento de tela do Discord, para jogar, estudar, trabalhar ou mostrar algo rápido.
 
-### [⬇ Baixar para Windows (P2PScreenShare-1.0.6.exe)](dist/P2PScreenShare-1.0.6.exe?raw=true)
+### [⬇ Baixar para Windows (P2PScreenShare-1.0.7.exe)](dist/P2PScreenShare-1.0.7.exe?raw=true)
 
 Apareceu um alerta de vírus? [Veja por que acontece e como conferir](#alerta-de-vírus).
 
@@ -32,6 +32,8 @@ Apareceu um alerta de vírus? [Veja por que acontece e como conferir](#alerta-de
 - **Salvo neste PC:** seu nome, idioma, volume, qualidade e as últimas 5 salas, num arquivo cifrado pelo Windows para o seu usuário (`%LOCALAPPDATA%\P2PScreenShare`). **Apagar dados salvos**, na tela inicial, remove tudo. Quem já foi aprovado numa dessas salas volta com o mesmo código, sem pedir de novo.
 - **Sem instalar:** usa o Edge (ou Chrome) que já está no PC com um perfil temporário, apagado ao fechar. Só fica o arquivo de preferências.
 - **Avisos sonoros:** sons curtos quando alguém pede para entrar, entra, sai, abre ou fecha uma tela. Dá para desligar na própria sala.
+- **Modo escuro:** segue o Windows, ou você escolhe.
+- **Perto do relógio:** a seta na barra de título esconde a janela. A sala e a sua transmissão continuam.
 - **Atualizações:** quando sai uma versão nova, o app mostra o botão **Atualizar**. Ele baixa, reinicia e volta para a mesma sala. Todos numa sala precisam de uma versão compatível, e a sala mostra qual ela usa. O programa só aceita versões assinadas com a chave de quem publica.
 
 ## Segurança e privacidade
@@ -41,6 +43,8 @@ Apareceu um alerta de vírus? [Veja por que acontece e como conferir](#alerta-de
 - Relays MQTT públicos (EMQX, HiveMQ, Mosquitto) ajudam os participantes a se encontrar. Eles veem endereços IP e dados cifrados. Servidores STUN (Google, Cloudflare) também veem endereços IP.
 - Participantes aprovados podem ver o IP uns dos outros. Os nomes não são verificados.
 - Isto **não é uma ferramenta de anonimato**: se você precisa esconder seu IP, este programa não faz isso.
+- Deixe o `.exe` em uma pasta só dele. O Windows permite que um arquivo `.config` plantado ao lado de um programa rode código junto com ele, então evite abrir o app em uma pasta cheia de downloads desconhecidos.
+- O programa se recusa a rodar como administrador: ele não precisa disso.
 
 ## Alerta de vírus
 
@@ -96,4 +100,4 @@ Gostou? Deixe uma ⭐ para mais gente encontrar. Achou um problema? [Abra uma is
 
 ## Compilar e publicar
 
-O `build.cmd` gera o programa com o compilador que já vem no Windows. O `publish.cmd 1.0.7` compila, assina e envia uma versão nova. A chave privada de assinatura fica no PC de quem publica, fora do repositório. Se você fizer um fork, esvazie `PublicKey` e `Repository`, volte `AppVersion` para `0.0.0` em `P2PScreenShare.cs` e rode `publish.cmd 1.0.0 dono/repositorio`.
+O `build.cmd` gera o programa com o compilador que já vem no Windows. O `publish.cmd 1.0.8` compila, assina e envia uma versão nova. A chave privada de assinatura fica no PC de quem publica, fora do repositório. Se você fizer um fork, esvazie `PublicKey` e `Repository`, volte `AppVersion` para `0.0.0` em `P2PScreenShare.cs` e rode `publish.cmd 1.0.0 dono/repositorio`.

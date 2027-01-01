@@ -4,7 +4,7 @@
 
 **Share your PC screen with friends, straight from one computer to another (P2P).** Free, no account, no install. A lightweight alternative to Discord screen sharing, for gaming, studying, working or a quick demo.
 
-### [⬇ Download for Windows (P2PScreenShare-1.0.6.exe)](dist/P2PScreenShare-1.0.6.exe?raw=true)
+### [⬇ Download for Windows (P2PScreenShare-1.0.7.exe)](dist/P2PScreenShare-1.0.7.exe?raw=true)
 
 Got a virus warning? [See why it happens and how to check](#virus-warning).
 
@@ -32,6 +32,8 @@ Got a virus warning? [See why it happens and how to check](#virus-warning).
 - **Saved on this PC:** your name, language, volume, quality and last 5 rooms, in one file encrypted by Windows for your user (`%LOCALAPPDATA%\P2PScreenShare`). **Erase saved data** on the start screen removes it. Anyone approved in one of those rooms can come back with the same code, without asking again.
 - **No install:** it uses the Edge (or Chrome) already on the PC with a temporary profile, deleted on exit. Only the preferences file stays.
 - **Sound alerts:** short sounds when someone asks to join, joins, leaves, starts or stops sharing. You can turn them off in the room.
+- **Dark mode:** follows Windows, or pick it yourself.
+- **Notification area:** the arrow in the title bar hides the window near the clock. The room and your stream keep running.
 - **Updates:** when a new version is out, the app shows an **Update** button. It downloads, restarts and returns to the same room. Everyone in a room needs a compatible version, and the room shows which one it uses. The program only accepts versions signed with the publisher's key.
 
 ## Security
@@ -41,6 +43,8 @@ Got a virus warning? [See why it happens and how to check](#virus-warning).
 - Public MQTT relays (EMQX, HiveMQ, Mosquitto) help the participants find each other. They see IP addresses and encrypted data. STUN servers (Google, Cloudflare) also see IP addresses.
 - Approved participants can see each other's IP address. Names are not verified.
 - This is **not an anonymity tool**: it does not hide your IP address.
+- Keep the `.exe` in a folder of its own. Windows lets a `.config` file planted next to a program run code with it, so avoid opening it from a folder full of unknown downloads.
+- The program refuses to run as administrator: it does not need to.
 
 ## Virus warning
 
@@ -78,4 +82,4 @@ Windows, your browser or your antivirus may warn you when downloading or opening
 
 ## Build and publish
 
-`build.cmd` builds the program with the compiler that ships with Windows. `publish.cmd 1.0.7` builds, signs and pushes a new version. The private signing key stays on the publisher's PC, outside the repository. If you fork this project, clear `PublicKey` and `Repository`, set `AppVersion` back to `0.0.0` in `P2PScreenShare.cs`, then run `publish.cmd 1.0.0 owner/repository`.
+`build.cmd` builds the program with the compiler that ships with Windows. `publish.cmd 1.0.8` builds, signs and pushes a new version. The private signing key stays on the publisher's PC, outside the repository. If you fork this project, clear `PublicKey` and `Repository`, set `AppVersion` back to `0.0.0` in `P2PScreenShare.cs`, then run `publish.cmd 1.0.0 owner/repository`.

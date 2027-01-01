@@ -13,6 +13,16 @@
     --paper: #f3eadb; --sheet: #fcf7ed; --ink: #3b2f26; --soft: #6f6053; --line: #d8c7af;
     --clay: #a04b2b; --clay-deep: #8a3e22; --moss: #e0e4c6; --moss-ink: #434c22; --honey: #f7e2b8;
     --shadow: 0 1px 2px #6b4a2b1f, 0 6px 20px #6b4a2b1f;
+    --raised: #fff; --field: #fffdf8; --hint: #7d6e60; --on-clay: #fffaf2; --stop: #3b2f26; --stop-hover: #55443a;
+    --moss-line: #c3ca9c; --honey-line: #e3c88f; --alert: #96291c; --mark: #a04b2b;
+  }
+  :root[data-theme=dark] {
+    color-scheme: dark;
+    --paper: #241c17; --sheet: #30261f; --ink: #f0e4d2; --soft: #bba994; --line: #524236;
+    --clay: #a9532f; --clay-deep: #bb6039; --moss: #3a3f26; --moss-ink: #dbe2b4; --honey: #4b3a1f;
+    --shadow: 0 1px 2px #0005, 0 6px 20px #0005;
+    --raised: #3d3128; --field: #291f19; --hint: #a3927f; --on-clay: #fffaf2; --stop: #5c4839; --stop-hover: #6f5846;
+    --moss-line: #5b6239; --honey-line: #75592c; --alert: #f2a08f; --mark: #dd8a63;
   }
   * { box-sizing: border-box }
   [hidden] { display: none !important }
@@ -24,14 +34,14 @@
   }
   button, input { font: inherit; color: inherit; border-radius: 12px; border: 1px solid var(--line) }
   button { padding: 9px 20px; background: var(--sheet); cursor: pointer; transition: background .15s }
-  button:hover { background: #fff }
-  input { width: 100%; padding: 10px 14px; background: #fffdf8; user-select: text }
-  input::placeholder { color: #7d6e60; opacity: 1 }
-  :focus-visible { outline: 2px solid var(--clay); outline-offset: 2px }
-  .main { background: var(--clay); border-color: var(--clay); color: #fffaf2 }
+  button:hover { background: var(--raised) }
+  input { width: 100%; padding: 10px 14px; background: var(--field); user-select: text }
+  input::placeholder { color: var(--hint); opacity: 1 }
+  :focus-visible { outline: 2px solid var(--mark); outline-offset: 2px }
+  .main { background: var(--clay); border-color: var(--clay); color: var(--on-clay) }
   .main:hover { background: var(--clay-deep) }
-  .stop { background: var(--ink); border-color: var(--ink); color: #fffaf2 }
-  .stop:hover { background: #55443a }
+  .stop { background: var(--stop); border-color: var(--stop); color: var(--on-clay) }
+  .stop:hover { background: var(--stop-hover) }
   svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block }
 
   #start { margin: auto; width: min(420px, calc(100% - 32px)); display: grid; gap: 14px; padding: 32px 32px 20px; background: var(--sheet); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow) }
@@ -40,23 +50,23 @@
   #start label input { color: var(--ink) }
   #or { text-align: center; color: var(--soft); font-style: italic }
   #row { display: flex; gap: 8px }
-  #update { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border: 1px solid #c3ca9c; border-radius: 14px; background: var(--moss); color: var(--moss-ink) }
+  #update { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border: 1px solid var(--moss-line); border-radius: 14px; background: var(--moss); color: var(--moss-ink) }
   #news { flex: 1 }
   #foot { display: flex; flex-wrap: wrap; gap: 2px 4px; justify-content: space-between; align-items: center; min-height: 30px; color: var(--soft) }
   #foot small { font-size: 14px }
-  #lang, #forget, #check, #roomcheck, #roomsounds {  padding: 2px 0; border: 0; background: none; font-size: 14px; text-decoration: underline; text-underline-offset: 3px }
-  #error { margin: 0; min-height: 25px; color: #96291c }
+  #lang, #forget, #check, #roomcheck, #roomsounds, #theme, #roomtheme {  padding: 2px 0; border: 0; background: none; font-size: 14px; text-decoration: underline; text-underline-offset: 3px }
+  #error { margin: 0; min-height: 25px; color: var(--alert) }
 
   #room { flex: 1; min-height: 0; display: flex; flex-direction: column }
   #people { list-style: none; margin: 0; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 8px; max-height: 110px; overflow: auto }
   #people li { display: flex; align-items: center; gap: 8px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--sheet) }
-  #people li.live { background: var(--moss); border-color: #c3ca9c; color: var(--moss-ink) }
+  #people li.live { background: var(--moss); border-color: var(--moss-line); color: var(--moss-ink) }
   #people svg { width: 16px; height: 16px }
   #people .watch { margin-right: -6px; padding: 1px 10px; border-radius: 9px; font-size: 15px }
   #people .remove { margin-right: -6px; padding: 3px; border: 0; background: none; color: var(--soft) }
-  #people .remove:hover { color: #96291c }
+  #people .remove:hover { color: var(--alert) }
   #requests { list-style: none; margin: 0; padding: 0 20px; max-height: 40%; overflow: auto; flex: none }
-  #requests li { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 8px 8px 8px 18px; border: 1px solid #e3c88f; border-radius: 14px; background: var(--honey) }
+  #requests li { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 8px 8px 8px 18px; border: 1px solid var(--honey-line); border-radius: 14px; background: var(--honey) }
   #requests span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis }
   #requests button { padding: 6px 16px }
   #grid { flex: 1; min-height: 0; display: grid; gap: 14px; padding: 0 20px; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr) }
@@ -76,7 +86,7 @@
   .tools button { padding: 8px; border-radius: 10px }
   .sound { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet) }
   .sound button { border: 0 }
-  .sound input { width: 96px; margin: 0 12px 0 4px; padding: 0; border: 0; background: none; accent-color: var(--clay); cursor: pointer }
+  .sound input { width: 96px; margin: 0 12px 0 4px; padding: 0; border: 0; background: none; accent-color: var(--mark); cursor: pointer }
   #grid.focused { grid-template-columns: repeat(var(--small), minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) 128px }
   #grid.focused figure { grid-row: 2; width: 100%; max-width: 224px; justify-self: center }
   #grid.focused figure.big { grid-row: 1; grid-column: 1 / -1; max-width: none }
@@ -89,7 +99,7 @@
   #stream { display: flex; gap: 10px }
   #stream[hidden] { display: none }
   .check { display: flex; align-items: center; gap: 8px; padding: 0 6px; color: var(--soft); cursor: pointer }
-  .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--clay); cursor: pointer }
+  .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--mark); cursor: pointer }
   #recent, #rooms { display: grid; gap: 8px }
   #recent small { color: var(--soft) }
   #recent button { display: flex; justify-content: space-between; gap: 12px; padding: 8px 14px; text-align: left }
@@ -110,7 +120,7 @@
   <div id="recent" hidden><small data-t="recent"></small><div id="rooms"></div></div>
   <p id="error" role="alert"></p>
   <div id="update" hidden><span id="news"></span><button id="upgrade" data-tip="tipUpdate" type="button" data-t="update"></button></div>
-  <div id="foot"><small id="version"></small><button id="check" type="button" hidden data-t="check" data-tip="tipCheck"></button><button id="forget" type="button" hidden data-t="forget" data-tip="tipForget"></button><button id="lang" data-tip="tipLang" type="button"></button></div>
+  <div id="foot"><small id="version"></small><button id="check" type="button" hidden data-t="check" data-tip="tipCheck"></button><button id="forget" type="button" hidden data-t="forget" data-tip="tipForget"></button><button id="theme" type="button"></button><button id="lang" data-tip="tipLang" type="button"></button></div>
 </form>
 
 <div id="room" hidden>
@@ -124,7 +134,6 @@
     <button id="share" class="main"></button>
     <button id="switch" data-tip="tipChange" hidden data-t="change"></button>
     <label id="discord" class="check" data-tip="tipDiscord" hidden><input id="nodiscord" type="checkbox" checked><span data-t="noDiscord"></span></label>
-    <label id="pointer" class="check" data-tip="tipPointer" hidden><input id="showpointer" type="checkbox" checked><span data-t="pointer"></span></label>
     <div id="stream" hidden>
       <select id="quality" data-tip="tipQuality" data-label="quality">
         <option value="480">480p</option><option value="720">720p</option><option value="1080" selected>1080p</option><option value="0" data-t="original"></option>
@@ -136,7 +145,7 @@
     <button id="copy" data-tip="tipCopy"></button>
     <button id="leave" data-tip="tipLeave" data-t="leave"></button>
   </div>
-  <div id="about"><small id="roomversion"></small><button id="roomsounds" class="link" data-tip="tipSounds"></button><button id="roomcheck" class="link" hidden data-t="check" data-tip="tipCheck"></button></div>
+  <div id="about"><small id="roomversion"></small><button id="roomsounds" class="link" data-tip="tipSounds"></button><button id="roomtheme" class="link"></button><button id="roomcheck" class="link" hidden data-t="check" data-tip="tipCheck"></button></div>
 </div>
 
 <template id="i-screen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></template>
@@ -177,8 +186,9 @@ const TEXT = {
     check: 'Procurar atualização', tipCheck: 'O programa já procura sozinho ao abrir e a cada 30 minutos', checking: 'Procurando…', latest: 'Você já tem a versão mais nova', checkFailed: 'Não deu para procurar. Veja a internet',
     recent: 'Salas recentes', ownRoom: 'Sala criada por você', roomOf: n => 'Sala de ' + n, forget: 'Apagar dados salvos', tipForget: 'Apaga deste PC seu nome, suas preferências e as salas recentes',
     tipOwnRoom: 'Volta para a sala, ou reabre com o mesmo código se ela estiver vazia', tipRoom: 'Pede para entrar de novo',
+    sameName: n => `${n} (outra pessoa com nome igual)`,
+    dark: 'Modo escuro', light: 'Modo claro',
     soundsOn: 'Avisos sonoros: ligados', soundsOff: 'Avisos sonoros: desligados', tipSounds: 'Toca quando alguém pede para entrar, entra, sai ou compartilha. Enquanto você compartilha, só toca o pedido de entrada',
-    pointer: 'Mostrar meu mouse', tipPointer: 'Vale ao escolher a tela. Se o mouse sumir no seu jogo, desmarque e compartilhe de novo',
     noDiscord: 'Não enviar o som do Discord', tipDiscord: 'Você continua ouvindo a chamada. Desmarcado, quem assiste ouve todo o som do PC',
     tipCreate: 'Abre uma sala nova e gera um código para você mandar', tipJoin: 'Pede para entrar na sala do código colado', tipUpdate: 'Baixa a versão nova e reabre o programa',
     tipShare: 'Escolher um monitor, uma janela ou uma aba para mostrar', tipStop: 'Ninguém mais vê a sua tela', tipChange: 'Mostrar outro monitor, janela ou aba',
@@ -208,8 +218,9 @@ const TEXT = {
     check: 'Check for updates', tipCheck: 'The app already checks by itself at start and every 30 minutes', checking: 'Checking…', latest: 'You have the latest version', checkFailed: 'Could not check. Look at your connection',
     recent: 'Recent rooms', ownRoom: 'Room you created', roomOf: n => n + "'s room", forget: 'Erase saved data', tipForget: 'Erases your name, preferences and recent rooms from this PC',
     tipOwnRoom: 'Goes back to the room, or reopens it with the same code if it is empty', tipRoom: 'Asks to join again',
+    sameName: n => `${n} (someone else with the same name)`,
+    dark: 'Dark mode', light: 'Light mode',
     soundsOn: 'Sound alerts: on', soundsOff: 'Sound alerts: off', tipSounds: 'Plays when someone asks to join, joins, leaves or shares. While you share, only requests to join play',
-    pointer: 'Show my pointer', tipPointer: 'Applies when picking the screen. If the pointer vanishes in your game, untick and share again',
     noDiscord: 'Leave Discord sound out', tipDiscord: 'You still hear the call. Unticked, viewers hear all the sound of this PC',
     tipCreate: 'Opens a new room and makes a code for you to send', tipJoin: 'Asks to join the room of the pasted code', tipUpdate: 'Downloads the new version and reopens the app',
     tipShare: 'Pick a monitor, window or tab to show', tipStop: 'Nobody will see your screen anymore', tipChange: 'Show another monitor, window or tab',
@@ -232,6 +243,7 @@ function translate() {
   for (const e of document.querySelectorAll('[data-hint]')) e.placeholder = e.ariaLabel = t(e.dataset.hint)
   showRooms()
   showSounds()
+  showTheme()
   $('copy').textContent = t(copyLabel)
   $('lang').textContent = lang === 'pt' ? 'English' : 'Português'
   $('lang').lang = lang === 'pt' ? 'en' : 'pt-BR'
@@ -268,6 +280,10 @@ const waiting = new Map()                  // requests to join
 const beacons = new Map()                  // outside only: what each person inside showed me
 const started = Date.now(), sessions = new Map()
 const MAX_RECORDS = 100
+const outSince = new Map()                 // removed person -> when this PC found out
+// Two people may remove each other at the same moment. After that, removals signed by someone already out are worthless,
+// even if they come through an approved person who had not heard yet.
+const tooLate = r => r.ok && out.has(r.by) && Date.now() - (outSince.get(r.by) || 0) > 10000 && !removals.has(r.by + '>' + r.id)
 const isIn = id => members.has(id)
 const often = new Map()                    // at most one of each kind of answer per second, and one at the end
 function soon(what, run) {
@@ -286,7 +302,7 @@ async function sign(r) {
   return { ...r, key: b64(pub), sig, by: me }
 }
 const proven = new Map()   // records already checked -> signer
-async function check(r) {
+async function check(r, allowed) {
   if (typeof r?.id !== 'string' || !/^[\w-]{24}$/.test(r.id) || !Number.isSafeInteger(r.at)) return null
   const clean = { id: r.id, at: r.at, key: String(r.key), sig: String(r.sig) }
   if (Array.isArray(r.ok)) { if (r.ok.length > MAX_RECORDS || !r.ok.every(x => typeof x === 'string' && x.length === 24)) return null; clean.ok = r.ok }
@@ -294,13 +310,16 @@ async function check(r) {
   const known = JSON.stringify(clean)
   if (!proven.has(known)) {
     try {
-      const raw = unb64(clean.key), k = await crypto.subtle.importKey('raw', raw, ECDSA, false, ['verify'])
+      const raw = unb64(clean.key)
+      if (allowed && !allowed(await idOf(raw))) return null   // cheap check first: strangers cannot keep this PC busy
+      const k = await crypto.subtle.importKey('raw', raw, ECDSA, false, ['verify'])
       if (!await crypto.subtle.verify(ECDSA, k, unb64(clean.sig), textOf(clean))) return null
       if (proven.size > 1000) proven.clear()
       proven.set(known, await idOf(raw))
     } catch { return null }
   }
   clean.by = proven.get(known)
+  if (allowed && !allowed(clean.by)) return null
   return clean
 }
 const pack = list => list.map(({ by, ...r }) => r)
@@ -308,7 +327,8 @@ function put(r) {
   const map = r.ok ? removals : entries, k = r.by + '>' + r.id, old = map.get(k)
   if (old && (old.at > r.at || (old.at === r.at && old.sig >= r.sig))) return false
   if (r.ok && r.by === r.id) return false
-  if (!old && map.size >= MAX_RECORDS * (r.ok ? 3 : 1)) return false
+  // Removing someone who got in must always be possible, so only declined strangers count towards the limit.
+  if (!old && (r.ok ? ![...entries.values()].some(e => e.id === r.id) && map.size >= MAX_RECORDS * 3 : map.size >= MAX_RECORDS)) return false
   map.set(k, r)
   return true
 }
@@ -329,9 +349,17 @@ function workOut() {
   for (const r of [...entries.values()].sort((a, b) => a.at - b.at)) if (trusted.has(r.by) && trusted.has(r.id) && !gone.has(r.id) && (gone.get(r.by) || []).every(ok => ok.has(r.id))) found.set(r.id, r.box)
   return { found, gone: new Set(gone.keys()) }
 }
+// Entries that can never count again make room for others, unless that person's removals still need them.
+function tidy() {
+  const rooted = reach(() => true), signers = new Set([...removals.values()].map(r => r.by))
+  const dead = e => !signers.has(e.id) && [...removals.values()].some(r => r.id === e.by && rooted.has(r.by) && !r.ok.includes(e.id))
+  for (const [k, e] of [...entries].filter(([, e]) => dead(e))) entries.delete(k)
+}
 function refresh() {
+  tidy()
   const before = members, wasIn = isIn(me), { found, gone } = workOut()
   members = found; out = gone
+  for (const id of out) if (!outSince.has(id)) outSince.set(id, Date.now())
   digest = [...entries.values(), ...removals.values()].map(r => r.sig.slice(0, 12)).sort().join('')
   for (const id of waiting.keys()) if (isIn(id) || out.has(id)) waiting.delete(id)
   if (wasIn && !isIn(me)) return kickedOut(t('removed'))
@@ -345,13 +373,8 @@ function refresh() {
 }
 // The entries that lead from the creator to someone, and what an outsider needs to know about removals.
 function proof(id) {
-  const list = new Set()
-  const climb = id => {
-    for (const r of entries.values()) if (r.id === id && !list.has(r)) { list.add(r); if (r.by !== id) climb(r.by) }
-  }
-  climb(id)
-  const rooted = reach(() => true)
-  for (const r of removals.values()) if (rooted.has(r.id) && r.id !== id) { list.add(r); climb(r.by); climb(r.id) }
+  const list = new Set(entriesTo(id)), rooted = reach(() => true)
+  for (const r of removals.values()) if (rooted.has(r.id) && rooted.has(r.by) && r.id !== id) for (const x of [...entriesTo(r.by), ...entriesTo(r.id), r]) list.add(x)
   return pack([...list])
 }
 async function take(list, doorOnly) {      // returns true if something was new
@@ -359,9 +382,9 @@ async function take(list, doorOnly) {      // returns true if something was new
   let fresh = false
   for (const x of list.slice(0, MAX_RECORDS * 4)) {
     if (doorOnly && x?.ok) continue
-    const r = await check(x)
+    const r = await check(x, doorOnly && (by => by === creatorId || isIn(by) || out.has(by)))
     if (!r) { if (doorOnly) break; continue }
-    if (!doorOnly) { fresh = put(r) || fresh; continue }
+    if (!doorOnly) { fresh = !tooLate(r) && put(r) || fresh; continue }
     // From outside the room, only what someone in the room signed (or the creator coming back).
     if (r.by === r.id ? r.id === creatorId && !out.has(r.id) : isIn(r.by)) if (put(r)) { fresh = true; refresh() }
   }
@@ -389,9 +412,9 @@ async function wrap(theirKey, text) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   return b64(join(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await shared(theirKey), enc.encode(text)))))
 }
-async function unwrap(theirKey, sealed) {
+async function unwrap(theirKey, sealed, secret) {
   const data = unb64(String(sealed))
-  return dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, await shared(theirKey), data.slice(12)))
+  return dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, secret || await shared(theirKey), data.slice(12)))
 }
 async function seal(msg) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
@@ -417,15 +440,16 @@ async function open(data) {
   let owner = null, plain = null
   for (const [who, k] of theirKeys) if ((plain = await decrypt(k.key).catch(() => null))) { owner = who; break }
   if (!plain) plain = await decrypt(key)
-  seen.add(id)
-  if (seen.size > 20000) seen.delete(seen.values().next().value)
   const raw = plain.slice(0, 65), sig = plain.slice(65, 129), text = plain.slice(129), from = await idOf(raw)
   if (from === me || (owner && owner !== from)) return
-  const count = (rate.get(from) || 0) + 1
-  rate.set(from, count)
-  if (count > (isIn(from) ? MAX_RATE * 5 : MAX_RATE)) return
+  const most = isIn(from) ? MAX_RATE * 5 : MAX_RATE
+  if (rate.get(from) >= most) return
   const theirs = await crypto.subtle.importKey('raw', raw, ECDSA, false, ['verify'])
   if (!await crypto.subtle.verify(ECDSA, theirs, sig, join(iv, text))) return
+  // Only now: a forged packet must not use up someone else's turn.
+  seen.add(id)
+  if (seen.size > 20000) seen.delete(seen.values().next().value)
+  rate.set(from, (rate.get(from) || 0) + 1)
   const m = JSON.parse(dec.decode(text))
   if (DOOR.has(m.t) === !!owner) return    // inside messages require the sender's own key
   if (!m.to || m.to === me) await handle({ ...m, from })
@@ -442,7 +466,7 @@ function mqtt(type, ...parts) {
 function connect(url, wait = 1000) {
   const ws = new WebSocket(url, 'mqtt')
   ws.binaryType = 'arraybuffer'
-  let buf = new Uint8Array(), ping
+  let buf = new Uint8Array(), ping, skip = 0
   ws.onopen = async () => {
     // If the window closes abruptly, the relay itself publishes "gone" for us.
     const will = await seal({ t: 'gone' })
@@ -451,21 +475,29 @@ function connect(url, wait = 1000) {
     ping = setInterval(() => ws.send(mqtt(0xC0)), 30000)
   }
   ws.onmessage = e => {
-    const chunk = new Uint8Array(e.data), joined = new Uint8Array(buf.length + chunk.length)
+    let chunk = new Uint8Array(e.data)
+    const jump = Math.min(skip, chunk.length)   // rest of a packet too large to be ours
+    skip -= jump; chunk = chunk.subarray(jump)
+    const joined = new Uint8Array(buf.length + chunk.length)
     joined.set(buf); joined.set(chunk, buf.length); buf = joined
     while (buf.length > 1) {
       let i = 1, len = 0, shift = 0, b
       do {
+        if (shift > 21) return ws.close()  // not MQTT
         if (i >= buf.length) return
         b = buf[i++]; len += (b & 127) * 2 ** shift; shift += 7
       } while (b & 128)
-      if (len > 65536) return ws.close()
+      if (len > 65536) {
+        const here = Math.min(i + len, buf.length)
+        skip = i + len - here; buf = buf.slice(here)
+        continue
+      }
       if (buf.length < i + len) return
-      const type = buf[0] >> 4, p = buf.slice(i, i + len)
+      const type = buf[0] >> 4, stored = buf[0] & 1, p = buf.slice(i, i + len)
       buf = buf.slice(i + len)
       if (type === 2) p[1] === 0 ? ws.send(mqtt(0x82, [0, 1], str(topic), [0])) : ws.close()
       if (type === 9 && p[2] !== 128) { wait = 1000; relays.add(ws); announce(); render() }
-      if (type === 3) receive(p.slice(2 + (p[0] << 8 | p[1])))
+      if (type === 3 && !stored) receive(p.slice(2 + (p[0] << 8 | p[1])))
     }
   }
   ws.onclose = () => {
@@ -554,8 +586,10 @@ function entriesTo(id) {                   // signers first, so a bad list is dr
   climb(id)
   return list
 }
-async function openBox(from, boxes) {
-  for (const b of Array.isArray(boxes) ? boxes.slice(0, MAX_RECORDS) : []) try { return await unwrap(from, b) } catch {}
+async function openBox(from, boxes, most = MAX_RECORDS) {
+  if (!Array.isArray(boxes) || !boxes.length) return null
+  const secret = await shared(from).catch(() => null)
+  if (secret) for (const b of boxes.slice(0, most)) try { return await unwrap(from, b, secret) } catch {}
   return null
 }
 async function gotKey(m) {
@@ -583,13 +617,22 @@ async function announce() {
   const inside = [...beacons.keys()].filter(isIn).slice(0, MAX_PEOPLE)
   send({ t: 'knock', p: PROTOCOL, who: await Promise.all(inside.map(id => wrap(members.get(id), myName))) })
 }
-const beacon = () => soon('beacon', () => send({ t: 'beacon', p: PROTOCOL, app, list: proof(me) }))
+const beacon = () => soon('beacon', () => send({ t: 'beacon', at: Date.now(), p: PROTOCOL, app, list: proof(me) }))
 async function sawBeacon(m) {
   const list = []
-  for (const x of Array.isArray(m.list) ? m.list.slice(0, MAX_RECORDS * 4) : []) { const r = await check(x); if (!r) break; list.push(r) }
+  const known = new Set([creatorId])        // each record has to be signed by someone already shown to come from the creator
+  for (const x of Array.isArray(m.list) ? m.list.slice(0, MAX_RECORDS * 4) : []) {
+    const r = await check(x, by => known.has(by))
+    if (!r) break
+    list.push(r)
+    if (!r.ok) known.add(r.id)
+  }
   const old = m.from === creatorId && m.list === undefined     // 1.0.3 and older
-  if (!old && m.p === PROTOCOL && !list.length) return
-  beacons.set(m.from, { list, at: Date.now() })
+  if (!old && !known.has(m.from) || beacons.size >= 50 && !beacons.has(m.from)) return
+  const at = Number.isSafeInteger(m.at) ? m.at : 0
+  if (at < (beacons.get(m.from)?.sent || 0)) return          // an old one, repeated by somebody
+  firstBeacon ||= Date.now()
+  beacons.set(m.from, { list, at: Date.now(), sent: at })
   listen()
   if (!old && !isIn(m.from)) return render()
   if ((m.p ?? 1) !== PROTOCOL) return kickedOut(t('otherVersion', version3(m.app) || '?', app || '?'))
@@ -606,7 +649,8 @@ function listen() {
   if (before && !conflict) soon('knock', announce)
 }
 async function enterWith(list, waited) {           // everything I knew is replaced by what I was given
-  entries.clear(); removals.clear(); beacons.clear(); conflict = false
+  entries.clear(); removals.clear(); beacons.clear(); outSince.clear(); conflict = false
+  firstBeacon = 0
   for (const x of list) { const r = await check(x); if (r) put(r) }
   members = new Map()
   if (!workOut().found.has(me)) return refresh()
@@ -614,7 +658,15 @@ async function enterWith(list, waited) {           // everything I knew is repla
   if (waited) chime('join')
   newKey()
   refresh()
+  for (const id of out) outSince.set(id, 0)
   hello()
+}
+// Someone removed could answer first, pretending to be the room. Waiting a moment lets the others contradict them.
+let firstBeacon = 0
+function granted(m) {
+  const wait = firstBeacon + 1500 - Date.now()
+  if (wait > 0) return setTimeout(() => !isIn(me) && !notice && granted(m), wait)
+  return isIn(m.from) && Array.isArray(m.list) ? enterWith(m.list, true) : soon('knock', announce)
 }
 let turnedAway = 0          // answers to strangers in the last 10 s, so a flood of requests cannot make us flood the room
 function turnAway(id, others = []) {
@@ -623,8 +675,8 @@ function turnAway(id, others = []) {
 }
 async function wasRefused(m) {             // only from someone in the room, showing the signed removal
   if (!isIn(m.from)) return
-  const list = (await Promise.all((Array.isArray(m.list) ? m.list.slice(0, 50) : []).map(check))).filter(Boolean)
-  if (list.some(r => r.ok && r.id === me)) return kickedOut()
+  const list = (await Promise.all((Array.isArray(m.list) ? m.list.slice(0, 50) : []).map(r => check(r)))).filter(Boolean)
+  if (list.some(r => r.ok && r.id === me && !tooLate(r))) return kickedOut()
   if (isIn(me)) await take(m.list)         // whoever let me in had already been removed
 }
 function kickedOut(why = isIn(me) ? t('removed') : t('refused')) {
@@ -633,7 +685,7 @@ function kickedOut(why = isIn(me) ? t('removed') : t('refused')) {
   stop()
   heard.clear()
   chime('no')
-  waiting.clear(); entries.clear(); removals.clear(); theirKeys.clear(); away.clear(); beacons.clear()
+  waiting.clear(); entries.clear(); removals.clear(); theirKeys.clear(); away.clear(); beacons.clear(); outSince.clear()
   members = new Map(); out = new Set(); myKey = null; myRaw = ''; conflict = false
   for (const id of [...people.keys()]) forget(id)
   if (wasIn) remember()                    // this identity is no longer valid
@@ -645,11 +697,12 @@ async function knocked(m) {
   }
   if (out.has(m.from)) return turnAway(m.from)
   if (m.p !== PROTOCOL) return beacon()
-  const name = await openBox(m.key, m.who)
+  const name = await openBox(m.key, m.who, MAX_PEOPLE)
   if (name === null) return beacon()       // does not know me yet, so could not tell me the name
   if (!waiting.has(m.from) && waiting.size >= 8) return
   if (!waiting.has(m.from)) chime('request')
-  waiting.set(m.from, { name: clean(name), at: Date.now(), key: m.key })
+  const shown = clean(name), same = [myName, ...[...people.values()].map(p => p.name)].some(n => n.toLowerCase() === shown.toLowerCase())
+  waiting.set(m.from, { name: same ? t('sameName', shown) : shown, at: Date.now(), key: m.key })
   render()
 }
 const proof2 = id => [...pack(entriesTo(id)), ...proof(me)]
@@ -668,12 +721,13 @@ async function decide(id, allow) {
   hello()
 }
 // Removing someone and declining a request are the same thing.
+// Those they let in stay only if present, where everyone can see them: an entry prepared in secret would be a way back in.
 async function remove(id) {
   if (!isIn(me) || id === me) return
-  const r = await sign({ id, ok: [...new Set([...entries.values()].filter(r => r.by === id && r.id !== id && isIn(r.id)).map(r => r.id))], at: Date.now() })
+  const r = await sign({ id, ok: [...new Set([...entries.values()].filter(r => r.by === id && people.has(r.id)).map(r => r.id))], at: Date.now() })
   if (!isIn(me)) return
   const chain = entriesTo(id)
-  put(r)
+  if (!put(r)) { waiting.delete(id); send({ t: 'refused', to: id, list: pack([...entriesTo(me), r]) }); return render() }
   refresh()                                // changes my key first
   shareRecords([...chain, r])
   turnAway(id)
@@ -747,7 +801,7 @@ async function handle(m) {
   if (!isIn(me)) {
     if (notice) return
     if (m.t === 'beacon') return sawBeacon(m)
-    if (m.t === 'grant' && m.to === me) return isIn(m.from) && Array.isArray(m.list) ? enterWith(m.list, true) : soon('knock', announce)
+    if (m.t === 'grant' && m.to === me) return granted(m)
     if (m.t === 'refused') return m.to === me && wasRefused(m)
     return
   }
@@ -757,7 +811,7 @@ async function handle(m) {
   if (DOOR.has(m.t) || !isIn(m.from)) return
 
   const isNew = !people.has(m.from), wasLive = !!people.get(m.from)?.live
-  people.set(m.from, { name: clean(m.name), live: !!m.live, at: Date.now(), key: m.key })
+  people.set(m.from, { name: people.get(m.from)?.name || clean(m.name), live: !!m.live, at: Date.now(), key: m.key })
   if (isNew) { remember(); arrived(m.from) }
   if (!!m.live !== wasLive && settled()) chime(m.live ? 'screen' : 'stop')
   render()
@@ -917,7 +971,6 @@ function render() {
   $('copy').hidden = !inside
   $('roomversion').textContent = roomApp && app ? t('roomVersion', roomApp, app) : ''
   $('discord').hidden = !inside || !helper
-  $('pointer').hidden = $('share').hidden
   const connected = relays.size || [...links.values()].some(l => l.pc.connectionState === 'connected')
   $('status').textContent = problem || (connected ? '' : t('connecting'))
 }
@@ -974,18 +1027,28 @@ function showSounds() {
   $('roomsounds').textContent = t(on ? 'soundsOn' : 'soundsOff')
   $('roomsounds').ariaPressed = on
 }
+// Follows Windows until someone picks one.
+const darkWindows = matchMedia('(prefers-color-scheme: dark)')
+const isDark = () => prefs.theme === 'dark' || prefs.theme !== 'light' && darkWindows.matches
+function showTheme() {
+  document.documentElement.dataset.theme = isDark() ? 'dark' : 'light'
+  $('theme').textContent = $('roomtheme').textContent = t(isDark() ? 'light' : 'dark')
+  // the title bar is drawn by P2PScreenShare.exe
+  if (helper) fetch(location.pathname + 'window', { method: 'POST', body: (isDark() ? 'dark ' : 'light ') + lang }).catch(() => {})
+}
+darkWindows.onchange = showTheme
+$('theme').onclick = $('roomtheme').onclick = () => { prefs.theme = isDark() ? 'light' : 'dark'; save(); showTheme() }
 $('roomsounds').onclick = () => {
   prefs.sounds = prefs.sounds === false; save(); showSounds()
   lastChime.join = 0; chime('join')        // a sample, when turned on
 }
-$('showpointer').onchange = () => { prefs.pointer = $('showpointer').checked; save() }
 $('nodiscord').onchange = () => { prefs.discord = !$('nodiscord').checked; save(); sound?.reopen() }
 // The browser opens the monitor, window or tab picker. Cancelling keeps the current stream.
 async function share() {
   let picked
   try {
     picked = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { max: 60 }, cursor: $('showpointer').checked ? 'always' : 'never' }, audio: !helper,
+      video: { frameRate: { max: 60 }, cursor: 'always' }, audio: !helper,
       monitorTypeSurfaces: 'include', surfaceSwitching: 'include', selfBrowserSurface: 'exclude', systemAudio: 'exclude', windowAudio: 'window'
     })
   } catch (e) {
@@ -1105,13 +1168,12 @@ function showRooms() {
 async function loadPrefs() {
   try {
     const p = JSON.parse(await (await fetch(location.pathname + 'preferences')).text())
-    for (const k of ['name', 'lang', 'quality', 'fps', 'discord', 'pointer', 'volume', 'sounds']) if (p[k] !== undefined) prefs[k] = p[k]
+    for (const k of ['name', 'lang', 'quality', 'fps', 'discord', 'volume', 'sounds', 'theme']) if (p[k] !== undefined) prefs[k] = p[k]
     if (Array.isArray(p.rooms)) prefs.rooms = p.rooms.filter(r => readCode(String(r?.code)))
     if (prefs.lang === 'pt' || prefs.lang === 'en') lang = prefs.lang
     if (!$('name').value) $('name').value = prefs.name || ''
     for (const k of ['quality', 'fps']) if ([...$(k).options].some(o => o.value === prefs[k])) $(k).value = prefs[k]
     $('nodiscord').checked = !prefs.discord
-    $('showpointer').checked = prefs.pointer !== false
     if (!(prefs.volume > 0 && prefs.volume <= 1)) delete prefs.volume
     translate()
     if (p.resume) {
