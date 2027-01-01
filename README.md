@@ -2,39 +2,81 @@
 
 Português · [English](README.en.md)
 
-**Compartilhe a tela do PC com os amigos direto de um computador para o outro (P2P).** Grátis, sem conta, sem instalar. Uma alternativa leve ao compartilhamento de tela do Discord, para jogar, estudar, trabalhar ou mostrar algo rápido.
+**Mostre sua tela para os amigos em até 60 FPS, com o som do jogo e sem a conversa do Discord no meio.** Abra um arquivo, mande um código e pronto: a imagem vai direto do seu PC para o deles (P2P).
 
 ### [⬇ Baixar para Windows (P2PScreenShare-1.0.7.exe)](dist/P2PScreenShare-1.0.7.exe?raw=true)
 
-Apareceu um alerta de vírus? [Veja por que acontece e como conferir](#alerta-de-vírus).
+Grátis · menos de 1 MB · sem instalar · sem conta · [apareceu um alerta de vírus?](#alerta-de-vírus)
 
-- **Sem cadastro:** não pede e-mail nem senha. Você escolhe um nome e cria a sala.
-- **Direto entre os PCs:** vídeo e som não passam por servidor nosso nem de terceiros, e vão criptografados.
-- **Você decide quem entra:** ter o código não basta, alguém da sala precisa aprovar.
-- **Até 60 FPS com o som do jogo**, sem vazar a chamada do Discord.
-- **Código público:** qualquer pessoa pode ler, conferir e compilar.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/room-pt-dark.png">
+  <img src="docs/room-pt-light.png" alt="Sala do P2P Screen Share com duas pessoas compartilhando a tela ao mesmo tempo e um pedido para entrar esperando aprovação">
+</picture>
+
+## Por que usar
+
+| | |
+|---|---|
+| 🎮 **Feito para jogo** | Até 60 FPS, na resolução original se a sua internet aguentar. |
+| 🔇 **Som do jogo, sem a chamada** | O som do PC vai junto e o aplicativo do Discord fica de fora. Você continua ouvindo todo mundo. |
+| 👥 **Várias telas juntas** | Mais de uma pessoa pode compartilhar na mesma sala, com até 16 participantes. |
+| 🔒 **Só entra quem vocês aprovam** | Ter o código não basta: alguém da sala precisa permitir. |
+| ⚡ **Direto entre os PCs** | Vídeo e som vão criptografados, sem passar por servidor nosso nem de terceiros. |
+| 🪶 **Abriu, usou, fechou** | Não instala nada e não pede e-mail nem senha. |
+
+Serve para jogar com os amigos, estudar em grupo, ajudar alguém com o PC ou mostrar um trabalho.
 
 ## Como usar
 
-1. Escreva seu nome e clique em **Criar sala**.
-2. Clique em **Copiar código** e mande para quem vai entrar.
-3. A pessoa abre o mesmo programa, cola o código, e você clica em **Permitir**.
-4. A sala não tem dono: todos os aprovados podem aceitar, recusar e remover pessoas. Ninguém depende de ninguém: se quem criou sair ou cair, nada muda, e qualquer aprovado pode voltar direto ou reabrir a sala vazia com o mesmo código.
-5. Clique em **Compartilhar tela** e escolha monitor, janela ou aba.
+Todo mundo precisa do programa: quem mostra a tela e quem assiste.
 
-## Recursos
+**1. Abra o programa**
 
-- **Várias telas ao mesmo tempo:** mais de uma pessoa pode compartilhar na mesma sala.
-- **Som:** envia o som do PC sem o aplicativo do Discord. Desmarque a caixinha para incluir.
-- **Qualidade:** quem compartilha escolhe a resolução (de 480p à original) e 15, 30 ou 60 FPS, mesmo durante a transmissão. Valores maiores gastam mais upload por espectador.
+[Baixe o arquivo](dist/P2PScreenShare-1.0.7.exe?raw=true), coloque em uma pasta só dele e dê dois cliques. Se o Windows avisar que não conhece o programa, veja antes [como conferir o arquivo](#alerta-de-vírus).
+
+**2. Entre na mesma sala**
+
+| Quem cria a sala | Quem vai entrar |
+|---|---|
+| Escreva seu nome e clique em **Criar sala**. | Escreva seu nome. |
+| Clique em **Copiar código** e mande para os amigos. | Cole o código e clique em **Entrar**. |
+| Quando o pedido aparecer, clique em **Permitir**. | Espere alguém da sala aprovar. |
+
+**3. Mostre sua tela**
+
+Clique em **Compartilhar tela** e escolha um monitor, uma janela ou uma aba. Para parar, clique em **Parar de compartilhar**.
+
+**Bom saber**
+
+- **A sala não tem dono.** Qualquer pessoa aprovada pode aceitar, recusar e remover participantes. Se quem criou sair ou cair, a sala continua.
+- **Para voltar depois**, clique na sala em **Salas recentes**. Quem já foi aprovado volta sem pedir de novo, e pode até reabrir a sala vazia com o mesmo código.
+- **Para assistir melhor**, clique em uma tela para expandir.
+
+## Se algo não funcionar
+
+| O que acontece | O que fazer |
+|---|---|
+| A imagem trava ou fica borrada | Quem compartilha pode diminuir a qualidade ou os FPS. Cada espectador a mais gasta mais upload. |
+| Uma janela de jogo trava na transmissão | Compartilhe o monitor inteiro em vez da janela. |
+| “Não deu para conectar direto” | Uma das redes bloqueia P2P, o que é comum em empresa, faculdade e celular. Tente outra rede. |
+| “Código incompleto” | Copie e cole o código inteiro, sem cortar o começo ou o fim. |
+| A versão não combina com a da sala | Clique em **Atualizar** ou em **Procurar atualização**. |
+| “Som pausado” | Há mais de um Discord aberto. Feche um deles. |
+
+Não resolveu? [Abra uma issue](https://github.com/henriemategui/p2p-screen-share/issues) contando o que aconteceu e qual é a sua versão.
+
+## Todos os recursos
+
+- **Qualidade:** quem compartilha escolhe a resolução (de 480p à original) e 15, 30 ou 60 FPS, mesmo durante a transmissão.
+- **Som:** sem o aplicativo do Discord por padrão. Desmarque **Não enviar o som do Discord** para incluir.
 - **Volume:** cada espectador ajusta para si o volume de cada tela.
-- **Visualização:** clique numa tela para expandir, solte-a numa janela flutuante ou pare de vê-la. A tela que você para de ver deixa de ser enviada para você.
-- **Salvo neste PC:** seu nome, idioma, volume, qualidade e as últimas 5 salas, num arquivo cifrado pelo Windows para o seu usuário (`%LOCALAPPDATA%\P2PScreenShare`). **Apagar dados salvos**, na tela inicial, remove tudo. Quem já foi aprovado numa dessas salas volta com o mesmo código, sem pedir de novo.
-- **Sem instalar:** usa o Edge (ou Chrome) que já está no PC com um perfil temporário, apagado ao fechar. Só fica o arquivo de preferências.
+- **Janela flutuante:** solte uma tela por cima dos outros programas.
+- **Parar de ver:** a tela que você para de ver deixa de ser enviada para você.
 - **Avisos sonoros:** sons curtos quando alguém pede para entrar, entra, sai, abre ou fecha uma tela. Dá para desligar na própria sala.
 - **Modo escuro:** segue o Windows, ou você escolhe.
 - **Perto do relógio:** a seta na barra de título esconde a janela. A sala e a sua transmissão continuam.
-- **Atualizações:** quando sai uma versão nova, o app mostra o botão **Atualizar**. Ele baixa, reinicia e volta para a mesma sala. Todos numa sala precisam de uma versão compatível, e a sala mostra qual ela usa. O programa só aceita versões assinadas com a chave de quem publica.
+- **Atualizações:** quando sai uma versão nova, o app mostra o botão **Atualizar**. Ele baixa, reinicia e volta para a mesma sala. O programa só aceita versões assinadas com a chave de quem publica.
+- **O que fica no PC:** seu nome, idioma, volume, qualidade e as últimas 5 salas, num arquivo cifrado pelo Windows para o seu usuário (`%LOCALAPPDATA%\P2PScreenShare`). **Apagar dados salvos**, na tela inicial, remove tudo. O app usa o Edge (ou Chrome) que já está no PC com um perfil temporário, apagado ao fechar.
 
 ## Segurança e privacidade
 
@@ -81,8 +123,6 @@ O Windows, o navegador ou o antivírus podem avisar ao baixar ou abrir o program
 - Quem compartilha envia uma cópia do vídeo para cada espectador. A sala aceita até 16 pessoas.
 
 ## Perguntas frequentes
-
-**Como compartilhar a tela do PC com os amigos?** Baixe o programa, crie uma sala e mande o código. Quem for assistir abre o mesmo programa e cola o código.
 
 **Dá para usar junto com o Discord?** Sim. Converse por lá e compartilhe a tela por aqui. O som da chamada fica de fora da transmissão.
 

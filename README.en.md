@@ -2,39 +2,81 @@
 
 [Português](README.md) · English
 
-**Share your PC screen with friends, straight from one computer to another (P2P).** Free, no account, no install. A lightweight alternative to Discord screen sharing, for gaming, studying, working or a quick demo.
+**Show your screen to friends at up to 60 FPS, with the game's sound and without your Discord call in it.** Open one file, send a code and you're set: the picture goes straight from your PC to theirs (P2P).
 
 ### [⬇ Download for Windows (P2PScreenShare-1.0.7.exe)](dist/P2PScreenShare-1.0.7.exe?raw=true)
 
-Got a virus warning? [See why it happens and how to check](#virus-warning).
+Free · under 1 MB · no install · no account · [got a virus warning?](#virus-warning)
 
-- **No sign-up:** no email or password. Pick a name and create a room.
-- **Straight between PCs:** video and sound go through no server, ours or anyone's, and are encrypted.
-- **You decide who gets in:** the code is not enough, someone in the room has to approve.
-- **Up to 60 FPS with game sound**, without leaking the Discord call.
-- **Public code:** anyone can read it, check it and build it.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/room-en-dark.png">
+  <img src="docs/room-en-light.png" alt="A P2P Screen Share room with two people sharing their screens at once and a request to join waiting for approval">
+</picture>
+
+## Why use it
+
+| | |
+|---|---|
+| 🎮 **Made for games** | Up to 60 FPS, at original resolution if your connection can take it. |
+| 🔇 **Game sound, no call** | Your PC's sound goes along and the Discord desktop app stays out. You still hear everyone. |
+| 👥 **Several screens at once** | More than one person can share in the same room, with up to 16 people. |
+| 🔒 **Only people you approve** | The code is not enough: someone in the room has to let them in. |
+| ⚡ **Straight between PCs** | Video and sound are encrypted and go through no server, ours or anyone's. |
+| 🪶 **Open, use, close** | Nothing to install, no email or password. |
+
+Good for gaming with friends, studying together, helping someone with their PC or showing your work.
 
 ## How to use
 
-1. Enter your name and click **Create room**.
-2. Click **Copy code** and send it to whoever is joining.
-3. They open the same program, paste the code, and you click **Allow**.
-4. The room has no owner: everyone approved can accept, decline and remove people. Nobody depends on anybody: if the creator leaves or drops, nothing changes, and anyone approved can come straight back or reopen the empty room with the same code.
-5. Click **Share screen** and pick a monitor, window or tab.
+Everyone needs the program: whoever shares and whoever watches.
 
-## Features
+**1. Open the program**
 
-- **Several screens at once:** more than one person can share in the same room.
-- **Sound:** sends the PC's sound without the Discord desktop app. Untick the box to include it.
-- **Quality:** the sharer picks resolution (480p to original) and 15, 30 or 60 FPS, even while streaming. Higher settings use more upload for each viewer.
+[Download the file](dist/P2PScreenShare-1.0.7.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
+
+**2. Get into the same room**
+
+| Creating the room | Joining the room |
+|---|---|
+| Enter your name and click **Create room**. | Enter your name. |
+| Click **Copy code** and send it to your friends. | Paste the code and click **Join**. |
+| When the request shows up, click **Allow**. | Wait for someone in the room to approve you. |
+
+**3. Show your screen**
+
+Click **Share screen** and pick a monitor, window or tab. To stop, click **Stop sharing**.
+
+**Good to know**
+
+- **The room has no owner.** Anyone approved can accept, decline and remove people. If the creator leaves or drops, the room goes on.
+- **To come back later**, click the room under **Recent rooms**. Anyone already approved gets back in without asking, and can even reopen the empty room with the same code.
+- **For a better view**, click a screen to expand it.
+
+## If something doesn't work
+
+| What happens | What to do |
+|---|---|
+| The picture freezes or looks blurry | The sharer can lower the quality or FPS. Each extra viewer uses more upload. |
+| A game window freezes in the stream | Share the whole monitor instead of the window. |
+| “Could not connect directly” | One of the networks blocks P2P, which is common at work, on campus and on mobile data. Try another network. |
+| “Incomplete code” | Copy and paste the whole code, without cutting the start or the end. |
+| Your version doesn't match the room's | Click **Update** or **Check for updates**. |
+| “Sound paused” | More than one Discord is open. Close one of them. |
+
+Still stuck? [Open an issue](https://github.com/henriemategui/p2p-screen-share/issues) saying what happened and which version you have.
+
+## All features
+
+- **Quality:** the sharer picks resolution (480p to original) and 15, 30 or 60 FPS, even while streaming.
+- **Sound:** leaves the Discord desktop app out by default. Untick **Leave Discord sound out** to include it.
 - **Volume:** each viewer sets the volume of each screen for themselves.
-- **Views:** click a screen to expand it, pop it out into a floating window, or stop watching it. A screen you stop watching is no longer sent to you.
-- **Saved on this PC:** your name, language, volume, quality and last 5 rooms, in one file encrypted by Windows for your user (`%LOCALAPPDATA%\P2PScreenShare`). **Erase saved data** on the start screen removes it. Anyone approved in one of those rooms can come back with the same code, without asking again.
-- **No install:** it uses the Edge (or Chrome) already on the PC with a temporary profile, deleted on exit. Only the preferences file stays.
+- **Floating window:** pop a screen out on top of your other programs.
+- **Stop watching:** a screen you stop watching is no longer sent to you.
 - **Sound alerts:** short sounds when someone asks to join, joins, leaves, starts or stops sharing. You can turn them off in the room.
 - **Dark mode:** follows Windows, or pick it yourself.
 - **Notification area:** the arrow in the title bar hides the window near the clock. The room and your stream keep running.
-- **Updates:** when a new version is out, the app shows an **Update** button. It downloads, restarts and returns to the same room. Everyone in a room needs a compatible version, and the room shows which one it uses. The program only accepts versions signed with the publisher's key.
+- **Updates:** when a new version is out, the app shows an **Update** button. It downloads, restarts and returns to the same room. The program only accepts versions signed with the publisher's key.
+- **What stays on the PC:** your name, language, volume, quality and last 5 rooms, in one file encrypted by Windows for your user (`%LOCALAPPDATA%\P2PScreenShare`). **Erase saved data** on the start screen removes it. The app uses the Edge (or Chrome) already on the PC with a temporary profile, deleted on exit.
 
 ## Security
 
