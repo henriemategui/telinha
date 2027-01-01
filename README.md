@@ -63,4 +63,4 @@ Gostou? Deixe uma ⭐ para mais gente encontrar. Achou um problema? [Abra uma is
 
 ## Compilar e publicar
 
-O `build.cmd` gera o programa com o compilador que já vem no Windows. O `publish.cmd 1.0.3` compila, assina e envia uma versão nova. A chave privada de assinatura fica no PC de quem publica, fora do repositório. Se você fizer um fork, esvazie `PublicKey` e `Repository`, volte `AppVersion` para `0.0.0` em `P2PScreenShare.cs` e rode `publish.cmd 1.0.0 dono/repositorio`.
+O `build.cmd` gera o programa com o compilador que já vem no Windows. O `publish.cmd 1.0.4` compila, assina e envia uma versão nova. A chave privada de assinatura fica no PC de quem publica, fora do repositório. Se você fizer um fork, esvazie `PublicKey` e `Repository`, volte `AppVersion` para `0.0.0` em `P2PScreenShare.cs` e rode `publish.cmd 1.0.0 dono/repositorio`.

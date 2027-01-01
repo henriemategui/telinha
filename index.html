@@ -42,9 +42,9 @@
   #row { display: flex; gap: 8px }
   #update { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border: 1px solid #c3ca9c; border-radius: 14px; background: var(--moss); color: var(--moss-ink) }
   #news { flex: 1 }
-  #foot { display: flex; justify-content: space-between; align-items: center; min-height: 30px; color: var(--soft) }
+  #foot { display: flex; flex-wrap: wrap; gap: 2px 4px; justify-content: space-between; align-items: center; min-height: 30px; color: var(--soft) }
   #foot small { font-size: 14px }
-  #lang, #forget { margin-left: auto; padding: 2px 10px; border: 0; background: none; font-size: 14px; text-decoration: underline; text-underline-offset: 3px }
+  #lang, #forget, #check {  padding: 2px 0; border: 0; background: none; font-size: 14px; text-decoration: underline; text-underline-offset: 3px }
   #error { margin: 0; min-height: 25px; color: #96291c }
 
   #room { flex: 1; min-height: 0; display: flex; flex-direction: column }
@@ -110,7 +110,7 @@
   <div id="recent" hidden><small data-t="recent"></small><div id="rooms"></div></div>
   <p id="error" role="alert"></p>
   <div id="update" hidden><span id="news"></span><button id="upgrade" data-tip="tipUpdate" type="button" data-t="update"></button></div>
-  <div id="foot"><small id="version"></small><button id="forget" type="button" hidden data-t="forget" data-tip="tipForget"></button><button id="lang" data-tip="tipLang" type="button"></button></div>
+  <div id="foot"><small id="version"></small><button id="check" type="button" hidden data-t="check" data-tip="tipCheck"></button><button id="forget" type="button" hidden data-t="forget" data-tip="tipForget"></button><button id="lang" data-tip="tipLang" type="button"></button></div>
 </form>
 
 <div id="room" hidden>
@@ -173,6 +173,7 @@ const TEXT = {
     unwatch: n => 'Parar de ver a tela de ' + n, watch: 'Ver tela', tipWatch: n => 'Voltar a ver a tela de ' + n, allHidden: 'Você parou de ver as telas. Clique em “Ver tela” ao lado do nome para voltar.',
     roomVersion: (room, mine) => room === mine ? 'Versão ' + room : `Versão da sala ${room}, a sua é ${mine}`, tipRoomUpdate: 'Baixa a versão nova, reinicia e volta para esta sala',
     otherVersion: (room, mine) => `Esta sala usa a versão ${room}, que não combina com a sua (${mine}). Todos precisam da mesma: atualize o programa.`, shareAgain: 'Programa atualizado. Compartilhe a tela de novo',
+    check: 'Procurar atualização', tipCheck: 'O programa já procura sozinho ao abrir e a cada 30 minutos', checking: 'Procurando…', latest: 'Você já tem a versão mais nova', checkFailed: 'Não deu para procurar. Veja a internet',
     recent: 'Salas recentes', ownRoom: 'Sua sala', roomOf: n => 'Sala de ' + n, forget: 'Apagar dados salvos', tipForget: 'Apaga deste PC seu nome, suas preferências e as salas recentes',
     tipOwnRoom: 'Reabre a sua sala com o mesmo código', tipRoom: 'Pede para entrar de novo. Quem criou a sala precisa estar nela',
     pointer: 'Mostrar meu mouse', tipPointer: 'Vale ao escolher a tela. Se o mouse sumir no seu jogo, desmarque e compartilhe de novo',
@@ -201,6 +202,7 @@ const TEXT = {
     unwatch: n => `Stop watching ${n}'s screen`, watch: 'Watch', tipWatch: n => `Watch ${n}'s screen again`, allHidden: 'You stopped watching the screens. Click “Watch” next to a name to go back.',
     roomVersion: (room, mine) => room === mine ? 'Version ' + room : `Room version ${room}, yours is ${mine}`, tipRoomUpdate: 'Downloads the new version, restarts and comes back to this room',
     otherVersion: (room, mine) => `This room uses version ${room}, which does not work with yours (${mine}). Everyone needs the same one: update the app.`, shareAgain: 'App updated. Share your screen again',
+    check: 'Check for updates', tipCheck: 'The app already checks by itself at start and every 30 minutes', checking: 'Checking…', latest: 'You have the latest version', checkFailed: 'Could not check. Look at your connection',
     recent: 'Recent rooms', ownRoom: 'Your room', roomOf: n => n + "'s room", forget: 'Erase saved data', tipForget: 'Erases your name, preferences and recent rooms from this PC',
     tipOwnRoom: 'Reopens your room with the same code', tipRoom: 'Asks to join again. The room creator has to be there',
     pointer: 'Show my pointer', tipPointer: 'Applies when picking the screen. If the pointer vanishes in your game, untick and share again',
@@ -906,11 +908,20 @@ async function checkUpdate() {
     const [current, next] = (await (await fetch(location.pathname + 'version')).text()).split('|')
     app = current
     $('version').textContent = t('version', current)
+    $('check').hidden = !!next
     $('update').hidden = $('roomupdate').hidden = !next
     $('news').textContent = $('roomnews').textContent = t('news', next)
   } catch {}
 }
 if (helper) { checkUpdate(); setInterval(checkUpdate, 3000) }
+$('check').onclick = async () => {
+  const b = $('check')
+  b.disabled = true; b.textContent = t('checking')
+  const ok = await fetch(location.pathname + 'check', { method: 'POST' }).then(r => r.ok, () => false)
+  await checkUpdate()
+  b.textContent = ok ? t('latest') : t('checkFailed')   // hidden when there is a new version: the Update button shows instead
+  setTimeout(() => { b.disabled = false; b.textContent = t('check') }, 4000)
+}
 // What is needed to come back to the same room. It is erased as soon as the new version reads it.
 async function session() {
   const jwk = k => crypto.subtle.exportKey('jwk', k.privateKey)

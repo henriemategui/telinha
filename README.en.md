@@ -47,4 +47,4 @@
 
 ## Build and publish
 
-`build.cmd` builds the program with the compiler that ships with Windows. `publish.cmd 1.0.3` builds, signs and pushes a new version. The private signing key stays on the publisher's PC, outside the repository. If you fork this project, clear `PublicKey` and `Repository`, set `AppVersion` back to `0.0.0` in `P2PScreenShare.cs`, then run `publish.cmd 1.0.0 owner/repository`.
+`build.cmd` builds the program with the compiler that ships with Windows. `publish.cmd 1.0.4` builds, signs and pushes a new version. The private signing key stays on the publisher's PC, outside the repository. If you fork this project, clear `PublicKey` and `Repository`, set `AppVersion` back to `0.0.0` in `P2PScreenShare.cs`, then run `publish.cmd 1.0.0 owner/repository`.
