@@ -3,7 +3,7 @@
 <p align="center"><b>Compartilhar tela com os amigos, direto de um PC para o outro (P2P).</b><br>Até 60 FPS, com o som do jogo, sem conta e sem instalar.</p>
 <p align="center">Português · <a href="README.en.md">English</a></p>
 
-### [⬇ Baixar para Windows (Telinha-2.0.0.exe)](dist/Telinha-2.0.0.exe?raw=true)
+### [⬇ Baixar para Windows (Telinha-2.1.0.exe)](dist/Telinha-2.1.0.exe?raw=true)
 
 Grátis · um arquivo só, com menos de 1 MB · [apareceu um alerta de vírus?](#alerta-de-vírus)
 
@@ -19,6 +19,7 @@ Grátis · um arquivo só, com menos de 1 MB · [apareceu um alerta de vírus?](
 | 🎮 **Feita para jogo** | Até 60 FPS, na resolução original se a sua internet aguentar. |
 | 🔇 **Som do jogo, sem a chamada** | O som do PC vai junto e o aplicativo do Discord fica de fora. Você continua ouvindo todo mundo. |
 | 👥 **Várias telas juntas** | Mais de uma pessoa pode compartilhar na mesma sala, com até 16 participantes. |
+| 📷 **Câmera, se quiser** | Ligue a sua junto com a tela. Ela só abre quando você clica, e sem microfone. |
 | 🔒 **Só entra quem vocês aprovam** | Ter o código não basta: alguém da sala precisa aceitar. |
 | ⚡ **Leve de verdade** | Programa nativo do Windows: não abre navegador e usa a placa de vídeo para enviar a imagem. |
 | 🌸 **Com a sua cara** | Dez temas, todos em claro e escuro. |
@@ -37,7 +38,7 @@ Todo mundo precisa da Telinha: quem mostra a tela e quem assiste.
 
 **1. Abra o programa**
 
-[Baixe o arquivo](dist/Telinha-2.0.0.exe?raw=true), coloque em uma pasta só dele e dê dois cliques. Se o Windows avisar que não conhece o programa, veja antes [como conferir o arquivo](#alerta-de-vírus).
+[Baixe o arquivo](dist/Telinha-2.1.0.exe?raw=true), coloque em uma pasta só dele e dê dois cliques. Se o Windows avisar que não conhece o programa, veja antes [como conferir o arquivo](#alerta-de-vírus).
 
 **2. Entre na mesma sala**
 
@@ -51,16 +52,19 @@ Todo mundo precisa da Telinha: quem mostra a tela e quem assiste.
 
 Clique em **Compartilhar**, escolha um monitor ou uma janela e clique em **Começar**. Para parar, clique em **Parar de mostrar**.
 
+Quer aparecer? O botão da câmera, ao lado de **Compartilhar**, liga e desliga a sua.
+
 **Bom saber**
 
 - **A sala não tem dono.** Qualquer pessoa aprovada pode aceitar, recusar e remover participantes. Se quem criou sair ou cair, a sala continua.
 - **Para voltar depois**, clique na sala em **Salas recentes**. Quem já foi aprovado volta sem pedir de novo.
-- **Para assistir melhor**, clique em uma tela para ampliar ou dê dois cliques para tela cheia.
+- **Para assistir melhor**, clique em uma tela para ampliar: as outras ficam pequenas ao lado, e um clique troca qual está grande. Dois cliques abrem em tela cheia.
 
 ## Se algo não funcionar
 
 | O que acontece | O que fazer |
 |---|---|
+| A câmera não abre | Feche outros programas que usam a câmera e veja se ela está liberada em Configurações, Privacidade e segurança, Câmera. |
 | A imagem trava ou fica borrada | Quem compartilha pode diminuir o tamanho da imagem ou usar 30 FPS. Cada espectador a mais gasta mais upload. |
 | Uma janela de jogo trava na transmissão | Compartilhe o monitor inteiro em vez da janela. |
 | “Não consegui ligar direto com…” | Uma das redes bloqueia P2P, o que é comum em empresa, faculdade e celular. Tente outra rede. |
@@ -73,11 +77,14 @@ Não resolveu? [Abra uma issue](https://github.com/henriemategui/telinha/issues)
 
 - **Qualidade:** quem compartilha escolhe 720p, 1080p ou o tamanho original, em 30 ou 60 FPS, mesmo durante a transmissão.
 - **Som:** sem o aplicativo do Discord por padrão, e dá para incluir. O som da própria Telinha nunca vai junto.
-- **Sua própria tela:** aparece na sala enquanto você compartilha. Dá para esconder no botão **…**. Ao mostrar o monitor inteiro com ela visível, a janela da Telinha fica fora da imagem.
+- **Sua própria tela:** aparece na sala enquanto você compartilha. Dá para esconder no botão **…**.
+- **Câmera:** aparece ao lado das telas, em até 720p. Com mais de uma no PC, escolha no botão **…**. Não leva som: para conversar, use a chamada de sempre. Só aparece para quem tem a versão 2.1 ou mais nova.
+- **Fora dos prints:** enquanto você mostra o monitor inteiro, a janela da Telinha fica fora da transmissão e dos prints feitos no seu PC. Para ela aparecer, desmarque **Esconder a Telinha dos prints** no botão **…**. Isso não impede que outras pessoas façam print do que recebem.
 - **Janela flutuante:** assista a uma tela numa janela pequena, por cima do jogo ou de outro programa, sem tirar o foco dele. Arraste para mover, puxe as bordas para mudar o tamanho e dê dois cliques para voltar à sala. Não aparece por cima de jogos em tela cheia exclusiva: nesses, use o modo janela sem bordas.
 - **Volume:** cada espectador ajusta para si o volume de cada tela.
 - **Parar de ver:** a tela que você para de ver deixa de ser enviada para você.
-- **Avisos sonoros:** sons curtos quando alguém pede para entrar, entra, sai, abre ou fecha uma tela. Dá para desligar.
+- **Avisos sonoros:** sons curtos quando alguém pede para entrar, entra, sai, abre ou fecha uma tela ou câmera, e quando você faz o mesmo. Dá para desligar.
+- **Idioma:** português ou inglês. Segue o Windows, e dá para trocar na tela inicial ou no botão **…**, sem sair da sala.
 - **Perto do relógio:** esconda a janela na bandeja. A sala e a sua transmissão continuam.
 - **Atualizações:** quando sai uma versão nova, aparece o botão **Atualizar**. Ele baixa, reinicia e volta para a mesma sala. O programa só aceita versões assinadas com a chave de quem publica.
 - **O que fica no PC:** seu nome, tema, preferências e as últimas 5 salas, num arquivo cifrado pelo Windows para o seu usuário (`%LOCALAPPDATA%\Telinha`). **Apagar dados salvos**, clicando na versão na tela inicial, remove tudo.
@@ -87,6 +94,7 @@ Não resolveu? [Abra uma issue](https://github.com/henriemategui/telinha/issues)
 ## Segurança e privacidade
 
 - Vídeo e som vão direto entre os participantes, criptografados com AES-256.
+- Ninguém consegue ligar sua câmera pela sala: ela só abre com um clique seu, e a sua imagem fica visível para você enquanto ela está ligada.
 - O código só permite pedir para entrar. Nomes, telas e dados de conexão usam chaves entregues apenas a quem foi aprovado e trocadas quando alguém sai ou é removido.
 - Relays MQTT públicos (EMQX, HiveMQ, Mosquitto) ajudam os participantes a se encontrar. Eles veem endereços IP e dados cifrados. Servidores STUN (Google, Cloudflare) também veem endereços IP.
 - Participantes aprovados podem ver o IP uns dos outros. Os nomes não são verificados.
@@ -102,7 +110,7 @@ O Windows, o navegador ou o antivírus podem avisar ao baixar ou abrir o program
 
 - O programa é novo e pouca gente baixou, então ainda não tem reputação.
 - O `.exe` não tem certificado comercial de assinatura, que é pago.
-- Ele captura a tela e o som do PC e se atualiza sozinho. Tudo isso faz parte do que ele promete, mas também chama a atenção de antivírus.
+- Ele captura a tela, o som do PC e a câmera (se você ligar) e se atualiza sozinho. Tudo isso faz parte do que ele promete, mas também chama a atenção de antivírus.
 
 **Como conferir**
 

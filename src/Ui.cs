@@ -5,7 +5,7 @@ using System; using System.Collections.Generic; using System.Drawing; using Syst
 enum Charm { None, Petals, Sparkles, Leaves, Clouds, Hearts, Stars, Neon }
 // One theme: the hue and strength of its grays, and the button color with its text, for light and for dark.
 sealed class Skin {
-  public readonly string Name; public readonly Charm Charm; public readonly float Hue, Sat; public readonly int A, OnA, DarkA, OnDarkA; Skin(string n, Charm c, float h, float s, int a, int on, int da, int don) { Name = n; Charm = c; Hue = h; Sat = s; A = a; OnA = on; DarkA = da; OnDarkA = don; }
+  readonly string name; public string Name { get { return Room.Again(name); } } public readonly Charm Charm; public readonly float Hue, Sat; public readonly int A, OnA, DarkA, OnDarkA; Skin(string n, Charm c, float h, float s, int a, int on, int da, int don) { name = n; Charm = c; Hue = h; Sat = s; A = a; OnA = on; DarkA = da; OnDarkA = don; }
   // The order is saved in the preferences: add new ones at the end.
   public static readonly Skin[] All = {
     new Skin(Room.T("Mel", "Honey"), Charm.None, 30, 0.3f, 0xf2bd66, 0x3a2508, 0xf2bd66, 0x3a2508), new Skin("Sakura", Charm.Petals, 345, 0.5f, 0xf29ab5, 0x45101f, 0xf29ab5, 0x45101f), new Skin(Room.T("Lavanda", "Lavender"), Charm.Sparkles, 265, 0.42f, 0xb9a2f0, 0x21104a, 0xb9a2f0, 0x21104a), new Skin(Room.T("Menta", "Mint"), Charm.Leaves, 155, 0.28f, 0x86d3b0, 0x0b3324, 0x86d3b0, 0x0b3324), new Skin(Room.T("Céu", "Sky"), Charm.Clouds, 210, 0.42f, 0x8fc4f2, 0x0a2c4a, 0x8fc4f2, 0x0a2c4a),
@@ -26,7 +26,7 @@ static class Look {
   }
   public static Color Mix(Color a, Color b, float k) { return Color.FromArgb((int)(a.A + (b.A - a.A) * k), (int)(a.R + (b.R - a.R) * k), (int)(a.G + (b.G - a.G) * k), (int)(a.B + (b.B - a.B) * k)); }
 }
-static class Icons { public const string Copy = "\uE8C8", Sound = "\uE767", Silent = "\uE74F", Full = "\uE740", Small = "\uE73F", Invite = "\uE8FA", Share = "\uE7F4", Stop = "\uE71A", Close = "\uE8BB", Min = "\uE921", Max = "\uE922", Restore = "\uE923", Down = "\uE70D", Check = "\uE73E", More = "\uE712", Edit = "\uE70F", Pop = "\uEE49", Dock = "\uEE47"; }
+static class Icons { public const string Copy = "\uE8C8", Sound = "\uE767", Silent = "\uE74F", Full = "\uE740", Small = "\uE73F", Invite = "\uE8FA", Share = "\uE7F4", Stop = "\uE71A", Close = "\uE8BB", Min = "\uE921", Max = "\uE922", Restore = "\uE923", Down = "\uE70D", Check = "\uE73E", More = "\uE712", Edit = "\uE70F", World = "\uE774", Pop = "\uEE49", Dock = "\uEE47", Camera = "\uE714"; }
 
 static unsafe class Draw {
   [DllImport("d2d1.dll")] static extern int D2D1CreateFactory(int type, ref Guid iid, IntPtr options, out IntPtr f); [DllImport("dwrite.dll")] static extern int DWriteCreateFactory(int type, ref Guid iid, out IntPtr f);
@@ -122,7 +122,7 @@ unsafe class Soft : Control, IButtonControl {
     switch (Kind) {
       case Kind.Main: fill = down ? Look.Mix(Look.AccentHot, Look.OnAccent, 0.08f) : Look.Mix(Look.Accent, Look.AccentHot, k); ink = Look.OnAccent; break;
       case Kind.Second: fill = Look.Mix(Look.Soft, Look.Press, k); break;
-      case Kind.Quiet: fill = Look.Mix(Color.FromArgb(0, Look.Press), Look.Press, k); pad = S(11); if (Strong) ink = Look.Mute; break;
+      case Kind.Quiet: fill = on ? Look.Mix(Look.Tint, Look.Press, k * 0.4f) : Look.Mix(Color.FromArgb(0, Look.Press), Look.Press, k); pad = S(11); if (on) ink = Look.OnTint; else if (Strong) ink = Look.Mute; break;
       case Kind.Row: fill = Look.Mix(Look.Sheet, Look.Press, k * 0.7f); pad = S(12); break;
       case Kind.Tile: fill = on ? Look.Tint : Look.Mix(Color.FromArgb(0, Look.Soft), Look.Soft, k); if (on) ink = Look.OnTint; r = S(16); break;
       case Kind.Pill: fill = Look.Sheet; r = S(19); break;
@@ -166,8 +166,9 @@ sealed class Slide : Soft {
 }
 // A text field: Windows' own box, for accents, pasting and selection, on a soft background.
 sealed class Field : Control {
-  public readonly TextBox Box; readonly string hint; sealed class Inner : TextBox { public string Hint; [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr w); protected override void WndProc(ref Message m) { base.WndProc(ref m); if (m.Msg == 15 && TextLength == 0) using (var g = CreateGraphics()) TextRenderer.DrawText(g, Hint, Font, ClientRectangle, Look.Mute, Look.Soft, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.Top); } protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); if (TextLength < 2) Invalidate(); } }
-  public Color Under = Color.Empty; public Field(string hint, int max) { this.hint = hint; SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Opaque | ControlStyles.ResizeRedraw, true); TabStop = false; Cursor = Cursors.IBeam; Box = new Inner { Hint = hint, BorderStyle = BorderStyle.None, MaxLength = max, AccessibleName = hint }; Controls.Add(Box); Box.GotFocus += delegate { Invalidate(); }; Box.LostFocus += delegate { Invalidate(); }; }
+  public readonly TextBox Box; sealed class Inner : TextBox { public string Hint; [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr w); protected override void WndProc(ref Message m) { base.WndProc(ref m); if (m.Msg == 15 && TextLength == 0) using (var g = CreateGraphics()) TextRenderer.DrawText(g, Hint, Font, ClientRectangle, Look.Mute, Look.Soft, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.Top); } protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); if (TextLength < 2) Invalidate(); } }
+  public Color Under = Color.Empty; public Field(string hint, int max) { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Opaque | ControlStyles.ResizeRedraw, true); TabStop = false; Cursor = Cursors.IBeam; Box = new Inner { Hint = hint, BorderStyle = BorderStyle.None, MaxLength = max, AccessibleName = hint }; Controls.Add(Box); Box.GotFocus += delegate { Invalidate(); }; Box.LostFocus += delegate { Invalidate(); }; }
+  public void Translate() { var b = (Inner)Box; b.Hint = b.AccessibleName = Room.Again(b.Hint); Box.Invalidate(); }
   public void Restyle() { var old = Box.Font; Box.Font = new Font("Segoe UI", Soft.S(15), GraphicsUnit.Pixel); Box.BackColor = Look.Soft; Box.ForeColor = Look.Ink; OnLayout(null); Invalidate(); Box.Invalidate(); }
   protected override void OnLayout(LayoutEventArgs e) { if (e != null) base.OnLayout(e); if (Box != null) Box.SetBounds(Soft.S(14), (Height - Box.Height) / 2, Math.Max(10, Width - Soft.S(28)), Box.Height); }
   protected override void OnMouseDown(MouseEventArgs e) { Box.Focus(); } protected override void OnPaint(PaintEventArgs e) { var dc = e.Graphics.GetHdc(); try { Draw.Into(dc, Width, Height, Look.Page, delegate { Draw.Round(0, 0, Width, Height, Soft.S(13), Look.Soft); if (Box.Focused || Look.Contrast) Draw.Ring(0, 0, Width, Height, Soft.S(13), Soft.S(2), Look.Contrast ? Look.Ink : Look.Accent); }); } finally { e.Graphics.ReleaseHdc(dc); } }

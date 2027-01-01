@@ -8,7 +8,7 @@ sealed class Floating : Form {
   long until; Point last, from; Rectangle was; int grip = -1;   // grip: 0 moves, 1 left, 2 right, 4 top, 8 bottom
   static Soft Button(string icon) { return new Soft(Kind.GlassButton, "", true) { Visible = false, Calm = true, TabStop = false, Icon = icon }; }
   public Floating(Viewer v, string name, Rectangle at) {
-    Screen = v; who = name; Text = T("Tela de ", "Screen of ") + name; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; BackColor = Color.Black; Bounds = at;
+    Screen = v; who = name; Text = (v.Cam ? T("Câmera de ", "Camera of ") : T("Tela de ", "Screen of ")) + name; AutoScaleMode = AutoScaleMode.None; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; BackColor = Color.Black; Bounds = at;
     v.Still = true; v.Dock = DockStyle.Fill; v.Visible = true; foreach (var c in new Control[] { Silence, Open, Exit, glass, v }) Controls.Add(c);
     Open.AccessibleName = T("Voltar para a sala", "Back to the room"); Exit.AccessibleName = T("Fechar janela flutuante", "Close floating window"); tips.SetToolTip(Open, Open.AccessibleName); tips.SetToolTip(Exit, Exit.AccessibleName);
     Open.Click += delegate { Return(); }; Exit.Click += delegate { Shut(); }; Silence.Click += delegate { Mute(); }; watch.Tick += delegate { Watch(); }; last = MousePosition; watch.Start(); Shape();
@@ -22,9 +22,10 @@ sealed class Floating : Form {
   // Keeps the shape of the picture and stays inside some screen.
   public void Shape() { var s = System.Windows.Forms.Screen.FromRectangle(Bounds).WorkingArea; var z = Fit(Width, s); int x = Left + Width > s.Left + s.Width / 2 + Width / 2 ? Right - z.Width : Left, y = Bottom - z.Height; Bounds = new Rectangle(Math.Max(s.Left, Math.Min(x, s.Right - z.Width)), Math.Max(s.Top, Math.Min(y, s.Bottom - z.Height)), z.Width, z.Height); }
   Size Fit(double w, Rectangle s) { double r = Ratio; w = Math.Max(Math.Max(S(220), S(110) * r), Math.Min(w, Math.Min(s.Width, s.Height * r))); return new Size((int)Math.Round(w), (int)Math.Round(w / r)); }
-  protected override void OnResize(EventArgs e) { base.OnResize(e); int m = S(8), h = S(40), w = ClientSize.Width - 2 * m, y = ClientSize.Height - m - h, b = S(36); if (glass == null || w < 1) return; glass.Align = w - 3 * b - S(16); glass.SetBounds(m, y, w, h); int x = m + w - S(4) - 3 * b; foreach (var c in new[] { Silence, Open, Exit }) { c.SetBounds(x, y + S(2), b, b); x += b; } }
+  protected override void OnResize(EventArgs e) { base.OnResize(e); int m = S(8), h = S(40), w = ClientSize.Width - 2 * m, y = ClientSize.Height - m - h, b = S(36); if (glass == null || Screen == null || w < 1) return; var l = Buttons; glass.Align = w - l.Length * b - S(16); glass.SetBounds(m, y, w, h); int x = m + w - S(4) - l.Length * b; foreach (var c in l) { c.SetBounds(x, y + S(2), b, b); x += b; } }
+  Soft[] Buttons { get { return Screen.Silent ? new[] { Open, Exit } : new[] { Silence, Open, Exit }; } }   // a camera has no sound
   public void ShowSound(bool off) { Silence.Icon = off ? Icons.Silent : Icons.Sound; var t = off ? T("Ligar o som", "Unmute") : T("Silenciar", "Mute"); if (Silence.AccessibleName != t) { Silence.AccessibleName = t; tips.SetToolTip(Silence, t); } }
-  public void Bar(string text) { glass.Text = text ?? who; glass.Redo(); until = Clock.Now + 2000000000; foreach (var c in new[] { glass, Silence, Open, Exit }) { c.BringToFront(); c.Show(true); } }
+  public void Bar(string text) { glass.Text = text ?? who; glass.Redo(); until = Clock.Now + 2000000000; foreach (var c in new[] { glass }.Concat(Buttons)) { c.BringToFront(); c.Show(true); } }
   void Watch() { var p = MousePosition; bool moved = p != last; last = p; bool inside = Bounds.Contains(p); if (moved && inside) Bar(null); else if (glass.Showing && MouseButtons == MouseButtons.None && (!inside || Clock.Now > until)) foreach (var c in new[] { glass, Silence, Open, Exit }) c.Show(false); }
   int Zone(Point p) { int c = S(18), e = S(6), w = ClientSize.Width, h = ClientSize.Height; bool l = p.X < c, r = p.X >= w - c, t = p.Y < c, b = p.Y >= h - c; if ((l || r) && (t || b)) return (l ? 1 : 2) | (t ? 4 : 8); return p.X < e ? 1 : p.X >= w - e ? 2 : p.Y < e ? 4 : p.Y >= h - e ? 8 : 0; }
   protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left) { grip = Zone(e.Location); from = MousePosition; was = Bounds; } }
@@ -43,18 +44,19 @@ sealed class Floating : Form {
 }
 
 sealed unsafe partial class App {
-  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr w, int how); Floating floater; Rectangle floatAt; string floatWho; long floatGone; readonly Soft pop = new Soft(Kind.GlassButton, "", true) { Visible = false, Icon = Icons.Pop, AccessibleName = T("Janela flutuante", "Floating window") };
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr w, int how); Floating floater; Rectangle floatAt; string floatWho; bool floatCam; long floatGone; readonly Soft pop = new Soft(Kind.GlassButton, "", true) { Visible = false, Icon = Icons.Pop, AccessibleName = T("Janela flutuante", "Floating window") };
   bool Floats(Viewer v) { return floater != null && floater.Screen == v; } List<Viewer> Here { get { return viewers.Where(v => !Floats(v)).ToList(); } }
   void Float(Viewer v) {
     if (v == null || v.Mine || !viewers.Contains(v) || Floats(v)) return; Unfloat(false); if (full != null) FullScreen(null); if (big == v) big = null; if (hud == v) Hud(null); if (v.Focused) more.Focus(); Off(corners[v]);
     var at = floatAt; if (at.Width == 0 || !Screen.AllScreens.Any(s => s.WorkingArea.IntersectsWith(at))) { var s = Screen.FromControl(this).WorkingArea; int w = S(420), h = w * 9 / 16; at = new Rectangle(s.Right - w - S(20), s.Bottom - h - S(20), w, h); }
-    var f = floater = new Floating(v, NameOf(v.Peer), at); v.Idle = false; f.Return = delegate { Later(delegate { if (floater == f) Unfloat(true); }); }; f.Shut = delegate { Later(delegate { if (floater == f) Unfloat(false); }); }; f.Mute = delegate { Mute(v); f.Bar(null); }; f.Louder = d => { Louder(v, d); f.Bar("Volume " + Level(v.Peer) + "%"); }; f.Show(); Shield(); ShowSound(); ShowRoom(); Redecorate();
+    var f = floater = new Floating(v, NameOf(v.Peer), at); v.Idle = false; f.Return = delegate { Later(delegate { if (floater == f) Unfloat(true); }); }; f.Shut = delegate { Later(delegate { if (floater == f) Unfloat(false); }); }; f.Mute = delegate { Mute(v); f.Bar(null); }; f.Louder = d => { if (v.Silent) return; Louder(v, d); f.Bar("Volume " + Level(v.Peer) + "%"); }; f.Show(); Shield(); ShowSound(); ShowRoom(); Redecorate();
   }
   // Back to its place in the room.
   void Unfloat(bool open) {
     var f = floater; if (f == null) return; var v = f.Screen; floatAt = f.Bounds; floater = null; floatWho = null; v.Visible = false; v.Dock = DockStyle.None; v.Still = false; Controls.Add(v); v.SendToBack(); f.Dispose(); ShowRoom(); Redecorate();
     if (open) { if (WindowState == FormWindowState.Minimized) ShowWindow(Handle, 9); Back(); }
   }
-  // Whoever watches my whole monitor does not see the floating window.
-  void Shield() { if (floater != null) SetWindowDisplayAffinity(floater.Handle, share != null && current != null && current.Monitor ? 0x11 : 0); }
+  // While I share a whole monitor, these windows stay out of the picture, and so out of my own screenshots. The person can turn that off.
+  bool Whole { get { return share != null && current != null && current.Monitor; } }
+  void Shield() { int how = Whole && prefs.Shield ? 0x11 : 0; if (IsHandleCreated) SetWindowDisplayAffinity(Handle, how); if (floater != null) SetWindowDisplayAffinity(floater.Handle, how); }
 }

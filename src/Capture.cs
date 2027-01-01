@@ -3,11 +3,13 @@ using System; using System.Runtime.InteropServices; using System.Runtime.Interop
 interface ICaptureItemInterop { IntPtr CreateForWindow(IntPtr window, ref Guid iid); IntPtr CreateForMonitor(IntPtr monitor, ref Guid iid); }
 [ComImport, Guid("A9B3D012-3DF2-4EE3-B8D1-8695F457D3C1"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IDxgiAccess { IntPtr GetInterface(ref Guid iid); }
+// Anything that delivers pictures to share: a window, a screen or the camera.
+interface ISource : IDisposable { int Width { get; } int Height { get; } string Problem { get; } event Action Ended; void Start(int fps); }
 // Windows' own capture: one window or one whole screen. Windows delivers a frame only when something changes.
-sealed class Capture : IDisposable {
+sealed class Capture : ISource {
   [DllImport("d3d11.dll", PreserveSig = false)] static extern void CreateDirect3D11DeviceFromDXGIDevice(IntPtr dxgi, out IntPtr device);
   readonly IDirect3DDevice device; readonly GraphicsCaptureItem item; readonly Direct3D11CaptureFramePool pool; readonly GraphicsCaptureSession session; Windows.Graphics.SizeInt32 size; readonly Action<IntPtr, int, int, int, int> frame; readonly object gate = new object(); bool closed;
-  public int Width { get { return size.Width; } } public int Height { get { return size.Height; } } public event Action Ended; public string Note = "";
+  public int Width { get { return size.Width; } } public int Height { get { return size.Height; } } public event Action Ended; public string Note = ""; public string Problem { get { return ""; } }
   public Capture(Gpu g, IntPtr target, bool monitor, Action<IntPtr, int, int, int, int> frame) {
     this.frame = frame; var d = C.Query(g.Device, "54ec77fa-1377-44e6-8c32-88fd5f44c84c"); IntPtr p; CreateDirect3D11DeviceFromDXGIDevice(d, out p); Marshal.Release(d); device = (IDirect3DDevice)Marshal.GetObjectForIUnknown(p); Marshal.Release(p);
     var f = (ICaptureItemInterop)WindowsRuntimeMarshal.GetActivationFactory(typeof(GraphicsCaptureItem)); var iid = new Guid("79C3F95B-31F7-4EC2-A464-632EF5D30760");

@@ -13,24 +13,24 @@ sealed class Record {
   public byte[] Signed(string topic) { var o = new Out().Text(Ok != null ? "out" : "in").Text(topic).Text(Id).Long(At); if (Ok == null) o.Bytes(Box); else { In.PutCount(o, Ok.Length); foreach (var x in Ok) o.Text(x); } return o.Done(); }
 }
 sealed class SavedRoom { public string Code, Name = ""; public long At; public bool Own; public byte[] Pair, Box; public List<Record> Records = new List<Record>(); }
-sealed class RoomView { public bool In, Online, Conflict; public string Notice = "", Problem = "", Code; public sealed class Person { public string Id, Name; public bool Me, Live, Hidden; } public List<Person> People = new List<Person>(), Waiting = new List<Person>(); }
+sealed class RoomView { public bool In, Online, Conflict; public string Notice = "", Problem = "", Code; public sealed class Person { public string Id, Name; public bool Me, Live, Cam, Hidden; } public List<Person> People = new List<Person>(), Waiting = new List<Person>(); }
 
 sealed class Room : IDisposable {
   public const int MaxRecords = 100, MaxPeople = 16, MaxRate = 40, Version = 1; static readonly string[] Relays = { "wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt" };
-  enum M { Knock = 1, Beacon, Grant, Key, Refused, Bye, Gone, Hello = 20, Records, Watch, Unwatch, Offer, Answer, Stop }
+  enum M { Knock = 1, Beacon, Grant, Key, Refused, Bye, Gone, Hello = 20, Records, Watch, Unwatch, Offer, Answer, Stop, CamOffer }
   public static bool IsId(string s) { return s.Length == 24 && Regex.IsMatch(s, @"^[A-Za-z0-9_-]{24}\z"); }
   public static string ReadCode(string s) { var m = Regex.Match(s ?? "", @"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{46}(?![A-Za-z0-9_-])"); return m.Success ? m.Value : null; }
   static long Now { get { return (DateTime.UtcNow.Ticks - 621355968000000000) / 10000; } } static long Mono { get { return Clock.Now / 1000000; } }
 
-  sealed class Person { public string Name; public bool Live; public long At; public byte[] Box; } sealed class TheirKey { public Aes256 Key; public long N; } sealed class Shown { public List<Record> List; public long At, Sent; } sealed class Request { public string Name; public long At; public byte[] Box; }
+  sealed class Person { public string Name; public bool Live, Cam, Cams; public long At; public byte[] Box; } sealed class TheirKey { public Aes256 Key; public long N; } sealed class Shown { public List<Record> List; public long At, Sent; } sealed class Request { public string Name; public long At; public byte[] Box; }
   readonly Dictionary<string, Record> entries = new Dictionary<string, Record>(), removals = new Dictionary<string, Record>(); Dictionary<string, byte[]> members = new Dictionary<string, byte[]>(); HashSet<string> gone = new HashSet<string>();
   readonly Dictionary<string, Person> people = new Dictionary<string, Person>(); readonly Dictionary<string, TheirKey> theirKeys = new Dictionary<string, TheirKey>(); readonly HashSet<string> away = new HashSet<string>(), hidden = new HashSet<string>(), notWatching = new HashSet<string>(); readonly Dictionary<string, Request> waiting = new Dictionary<string, Request>(); readonly Dictionary<string, Shown> beacons = new Dictionary<string, Shown>(); readonly Dictionary<string, long> sessions = new Dictionary<string, long>(), outSince = new Dictionary<string, long>(), ended = new Dictionary<string, long>(); readonly Dictionary<string, int> rate = new Dictionary<string, int>();
   readonly HashSet<string> seen = new HashSet<string>(); readonly Queue<string> seenOrder = new Queue<string>(); readonly Dictionary<string, string> proven = new Dictionary<string, string>(); readonly Dictionary<string, Action> often = new Dictionary<string, Action>();
   readonly BlockingCollection<Action> work = new BlockingCollection<Action>(); readonly List<Relay> relays = new List<Relay>(); readonly List<Timer> timers = new List<Timer>(); int pending; volatile bool closed; readonly long started = Now;
-  CngKey pair, box; byte[] pub, boxPub, savedPair, savedBox; readonly string topic, creatorId, myName; readonly Aes256 doorKey; Aes256 myKey; byte[] myRaw; long myTurn, firstBeacon; string digest = "", notice = "", problem = ""; bool conflict; int turnedAway; bool live; Mutex claim;
+  CngKey pair, box; byte[] pub, boxPub, savedPair, savedBox; readonly string topic, creatorId, myName; readonly Aes256 doorKey; Aes256 myKey; byte[] myRaw; long myTurn, firstBeacon; string digest = "", notice = "", problem = ""; bool conflict; int turnedAway; bool live, cam; Mutex claim;
   public readonly string Code, Me; public event Action<RoomView> Changed; public event Action<string, bool> Sound; public Action<SavedRoom> Remember = delegate { }; readonly Hub hub;
   // Screens: the window decides what to do with them.
-  public event Action<string, Link, string> Incoming; public event Action<Link> Outgoing; sealed class Pipe { public Link Link; public string Peer; public bool Out; } readonly Dictionary<string, Pipe> pipes = new Dictionary<string, Pipe>();
+  public event Action<string, Link, string, bool> Incoming; public event Action<Link, bool> Outgoing; sealed class Pipe { public Link Link; public string Peer; public bool Out, Cam; } readonly Dictionary<string, Pipe> pipes = new Dictionary<string, Pipe>();
 
   public Room(string name, string code, SavedRoom saved) {
     myName = Clean(name); bool mine = false; if (saved != null && saved.Pair != null) { try { pair = Crypto.Load(saved.Pair); box = Crypto.Load(saved.Box); savedPair = saved.Pair; savedBox = saved.Box; mine = Reserve(Crypto.IdOf(Crypto.Public(pair))); } catch (CryptographicException) { } }
@@ -117,7 +117,8 @@ sealed class Room : IDisposable {
   void ShareKey() { if (!IsIn(Me) || myRaw == null) return; var text = new Out().Bytes(myRaw).Long(myTurn).Done(); var boxes = new List<byte[]>(); foreach (var m in members) if (m.Key != Me && !away.Contains(m.Key)) try { boxes.Add(Wrap(m.Value, text)); } catch (CryptographicException) { } if (boxes.Count > 0) { var l = EntriesTo(Me); Send(M.Key, "", o => { PutList(o, l); PutBoxes(o, boxes); }); } }
 
   // ---------- joining ----------
-  void Hello(string to = "") { Send(M.Hello, to, o => o.Text(digest)); }
+  // The last byte came with version 2.1 and older ones skip it: 1 knows about cameras, 2 has one on.
+  void Hello(string to = "") { Send(M.Hello, to, o => o.Text(digest).Byte(cam ? 3 : 1)); }
   void Announce() { if (IsIn(Me)) { ShareKey(); Hello(); return; } if (notice != "") return; var name = Encoding.UTF8.GetBytes(myName); var who = new List<byte[]>(); foreach (var id in beacons.Keys.Where(IsIn).Take(MaxPeople)) try { who.Add(Wrap(members[id], name)); } catch (CryptographicException) { } Send(M.Knock, "", o => { o.Int(Version); PutBoxes(o, who); }); }
   void Beacon() { Soon("beacon", delegate { if (IsIn(Me)) Send(M.Beacon, "", o => { o.Long(Now).Int(Version); PutList(o, Proof(Me)); }); }); }
   void SawBeacon(string from, In i) {
@@ -133,7 +134,7 @@ sealed class Room : IDisposable {
   void TurnAway(string id, IEnumerable<string> others = null) { var o = new HashSet<string>(others ?? new string[0]); var l = new List<Record>(); foreach (var r in removals.Values) if (r.Id == id || o.Contains(r.Id)) { l.AddRange(EntriesTo(r.By)); l.Add(r); } if (l.Count > 0 && ++turnedAway <= 8) Send(M.Refused, id, x => PutList(x, l)); }
   void WasRefused(string from, List<Record> l) { if (!IsIn(from)) return; if (l.Take(50).Any(r => r.Ok != null && r.Id == Me && Check(r) && !TooLate(r))) { KickedOut(IsIn(Me)); return; } if (IsIn(Me)) Take(l, false); }   // only from someone in the room, showing the signed removal
   void KickedOut(bool wasInside, string why = null) {
-    bool had = myRaw != null; notice = why ?? (wasInside ? T("Você foi removido da sala.", "You were removed from the room.") : T("Seu pedido para entrar foi recusado.", "Your request to join was declined.")); live = false; waiting.Clear(); entries.Clear(); removals.Clear(); theirKeys.Clear(); away.Clear(); beacons.Clear(); outSince.Clear(); members = new Dictionary<string, byte[]>(); gone = new HashSet<string>(); myKey = null; myRaw = null; conflict = false; foreach (var id in people.Keys.ToList()) Forget(id); foreach (var s in pipes.Keys.ToList()) Drop(s); if (had) Save(); Render();
+    bool had = myRaw != null; notice = why ?? (wasInside ? T("Você foi removido da sala.", "You were removed from the room.") : T("Seu pedido para entrar foi recusado.", "Your request to join was declined.")); live = cam = false; waiting.Clear(); entries.Clear(); removals.Clear(); theirKeys.Clear(); away.Clear(); beacons.Clear(); outSince.Clear(); members = new Dictionary<string, byte[]>(); gone = new HashSet<string>(); myKey = null; myRaw = null; conflict = false; foreach (var id in people.Keys.ToList()) Forget(id); foreach (var s in pipes.Keys.ToList()) Drop(s); if (had) Save(); Render();
   }
   void Knocked(string from, byte[] theirBox, In i) {
     int version = i.Int(); var who = GetBoxes(i, MaxPeople); if (IsIn(from)) { Soon("grant" + from, delegate { Grant(from); away.Remove(from); ShareKey(); Hello(); }); return; } if (gone.Contains(from)) { TurnAway(from); return; } var b = version == Version ? OpenBox(theirBox, who) : null; if (b == null || b.Length > 200) { Beacon(); return; }   // does not know me yet, so could not tell me the name
@@ -163,37 +164,44 @@ sealed class Room : IDisposable {
     if (!IsIn(Me)) { if (notice != "") return; if (t == M.Beacon) SawBeacon(from, i); else if (t == M.Grant && to == Me) Granted(from, GetList(i)); else if (t == M.Refused && to == Me) WasRefused(from, GetList(i)); return; }
     if (t == M.Knock) { Knocked(from, theirBox, i); return; } if (t == M.Key) { GotKey(from, s, theirBox, i); return; } if (t == M.Refused) { if (to == Me) WasRefused(from, GetList(i)); return; } if (t < M.Hello || !IsIn(from)) return;
     var name = i.Text(200); bool on = i.Byte() == 1; Person p; bool isNew = !people.TryGetValue(from, out p), was = p != null && p.Live; if (isNew) people[from] = p = new Person { Name = Clean(name) }; p.Live = on; p.At = Mono; p.Box = theirBox; if (isNew) { Save(); if (Sound != null) Sound("join", live); } if (on != was && Sound != null) Sound(on ? "screen" : "stop", live);
-    if (!on) foreach (var x in pipes.Where(x => !x.Value.Out && x.Value.Peer == from).Select(x => x.Key).ToList()) Drop(x); Render(); if (isNew && to == "") Hello(from);
-    if (t == M.Hello) { if (i.Text(64) != digest) Soon("records", delegate { ShareRecords(); }); Offer(from); } else if (t == M.Records) { if (Take(GetList(i), false) && IsIn(Me)) Soon("hello", delegate { Hello(); }); }
-    else if (t == M.Watch) { notWatching.Remove(from); Offer(from); } else if (t == M.Unwatch) { notWatching.Add(from); foreach (var x in pipes.Where(x => x.Value.Out && x.Value.Peer == from).Select(x => x.Key).ToList()) Drop(x); }
-    else if (t == M.Offer && to == Me) GotOffer(from, p, i.Text(24), i.Bytes(4096)); else if (t == M.Answer && to == Me) { var sid = i.Text(24); var b = i.Bytes(4096); Pipe q; if (pipes.TryGetValue(sid, out q) && q.Out && q.Peer == from) { var x = Unwrap(theirBox, b); if (x != null) q.Link.Try(Hub.GetPlaces(new In(x))); } }
+    if (!on) foreach (var x in pipes.Where(x => !x.Value.Out && !x.Value.Cam && x.Value.Peer == from).Select(x => x.Key).ToList()) Drop(x); Render(); if (isNew && to == "") Hello(from);
+    if (t == M.Hello) { if (i.Text(64) != digest) Soon("records", delegate { ShareRecords(); }); int extra = i.More ? i.Byte() : 0; p.Cams = (extra & 1) != 0; SawCamera(from, p, (extra & 2) != 0); Offer(from); Offer(from, true); } else if (t == M.Records) { if (Take(GetList(i), false) && IsIn(Me)) Soon("hello", delegate { Hello(); }); }
+    else if (t == M.Watch) { notWatching.Remove(from); Offer(from); Offer(from, true); } else if (t == M.Unwatch) { notWatching.Add(from); foreach (var x in pipes.Where(x => x.Value.Out && x.Value.Peer == from).Select(x => x.Key).ToList()) Drop(x); }
+    else if (t == M.Offer && to == Me) GotOffer(from, p, i.Text(24), i.Bytes(4096), false); else if (t == M.CamOffer && to == Me) { SawCamera(from, p, true); GotOffer(from, p, i.Text(24), i.Bytes(4096), true); } else if (t == M.Answer && to == Me) { var sid = i.Text(24); var b = i.Bytes(4096); Pipe q; if (pipes.TryGetValue(sid, out q) && q.Out && q.Peer == from) { var x = Unwrap(theirBox, b); if (x != null) q.Link.Try(Hub.GetPlaces(new In(x))); } }
     else if (t == M.Stop) { var sid = i.Text(24); Pipe q; if (pipes.TryGetValue(sid, out q) && q.Peer == from) Drop(sid); }
   }
 
-  // ---------- screens: one direct connection per viewer ----------
-  void Offer(string to) {
-    Person p; if (!live || !IsIn(to) || !people.TryGetValue(to, out p) || notWatching.Contains(to) || pipes.Values.Any(x => x.Out && x.Peer == to)) return; var sid = Crypto.B64(Crypto.Random(18)); var key = Crypto.Random(32); var l = hub.Add(key, true); pipes[sid] = new Pipe { Link = l, Peer = to, Out = true }; Wire(sid, l, to); if (Outgoing != null) Outgoing(l);
-    hub.Places(delegate(List<System.Net.IPEndPoint> mine) { Do(delegate { if (!pipes.ContainsKey(sid) || !people.ContainsKey(to)) return; var o = new Out().Bytes(key); Hub.PutPlaces(o, mine); var b = Wrap(people[to].Box, o.Done()); Send(M.Offer, to, x => x.Text(sid).Bytes(b)); }); });
+  void SawCamera(string from, Person p, bool on) { if (p.Cam == on) return; p.Cam = on; if (!on) foreach (var x in pipes.Where(x => !x.Value.Out && x.Value.Cam && x.Value.Peer == from).Select(x => x.Key).ToList()) Drop(x); if (Sound != null) Sound(on ? "screen" : "stop", live); Render(); }
+
+  // ---------- screens and cameras: one direct connection per viewer for each ----------
+  void Offer(string to, bool camera = false) {
+    Person p; if (!(camera ? cam : live) || !IsIn(to) || !people.TryGetValue(to, out p) || camera && !p.Cams || notWatching.Contains(to) || pipes.Values.Any(x => x.Out && x.Cam == camera && x.Peer == to)) return; var sid = Crypto.B64(Crypto.Random(18)); var key = Crypto.Random(32); var l = hub.Add(key, true); pipes[sid] = new Pipe { Link = l, Peer = to, Out = true, Cam = camera }; Wire(sid, l, to); if (Outgoing != null) Outgoing(l, camera);
+    hub.Places(delegate(List<System.Net.IPEndPoint> mine) { Do(delegate { if (!pipes.ContainsKey(sid) || !people.ContainsKey(to)) return; var o = new Out().Bytes(key); Hub.PutPlaces(o, mine); var b = Wrap(people[to].Box, o.Done()); Send(camera ? M.CamOffer : M.Offer, to, x => x.Text(sid).Bytes(b)); }); });
   }
-  void GotOffer(string from, Person p, string sid, byte[] b) {
-    if (!IsId(sid) || pipes.ContainsKey(sid) || !p.Live) return; if (hidden.Contains(from)) { Send(M.Unwatch, from); return; } var t = Unwrap(p.Box, b); if (t == null) return; var i = new In(t); var key = i.Bytes(32); var places = Hub.GetPlaces(i); foreach (var x in pipes.Where(x => !x.Value.Out && x.Value.Peer == from).Select(x => x.Key).ToList()) Drop(x); var l = hub.Add(key, false); pipes[sid] = new Pipe { Link = l, Peer = from }; Wire(sid, l, from); if (Incoming != null) Incoming(from, l, p.Name); l.Try(places);
+  void GotOffer(string from, Person p, string sid, byte[] b, bool camera) {
+    if (!IsId(sid) || pipes.ContainsKey(sid) || !(camera ? p.Cam : p.Live)) return; if (hidden.Contains(from)) { Send(M.Unwatch, from); return; } var t = Unwrap(p.Box, b); if (t == null) return; var i = new In(t); var key = i.Bytes(32); var places = Hub.GetPlaces(i); foreach (var x in pipes.Where(x => !x.Value.Out && x.Value.Cam == camera && x.Value.Peer == from).Select(x => x.Key).ToList()) Drop(x); var l = hub.Add(key, false); pipes[sid] = new Pipe { Link = l, Peer = from, Cam = camera }; Wire(sid, l, from); if (Incoming != null) Incoming(from, l, p.Name, camera); l.Try(places);
     hub.Places(delegate(List<System.Net.IPEndPoint> mine) { Do(delegate { if (!pipes.ContainsKey(sid) || !people.ContainsKey(from)) return; var o = new Out(); Hub.PutPlaces(o, mine); var a = Wrap(people[from].Box, o.Done()); Send(M.Answer, from, x => x.Text(sid).Bytes(a)); }); });
   }
   void Wire(string sid, Link l, string peer) { l.Up += delegate { Do(delegate { problem = ""; Render(); }); }; l.Down += delegate(bool never) { Do(delegate { Pipe q; if (!pipes.TryGetValue(sid, out q)) return; if (never && l.Tried) problem = T("Não consegui ligar direto com ", "Could not connect directly to ") + (people.ContainsKey(peer) ? people[peer].Name : "?") + T(". A rede de um dos lados bloqueia conexões diretas.", ". One side's network blocks direct connections."); Drop(sid); Render(); }); }; }
   void Drop(string sid) { Pipe q; if (!pipes.TryGetValue(sid, out q)) return; pipes.Remove(sid); q.Link.Close(); }
-  public void SetLive(bool on) { Do(delegate { if (!IsIn(Me)) on = false; live = on; if (!on) foreach (var s in pipes.Where(x => x.Value.Out).Select(x => x.Key).ToList()) Drop(s); Hello(); if (on) foreach (var id in people.Keys.ToList()) Offer(id); Render(); }); }
+  public void SetLive(bool on) { Do(delegate { if (!IsIn(Me)) on = false; live = on; if (!on) foreach (var s in pipes.Where(x => x.Value.Out && !x.Value.Cam).Select(x => x.Key).ToList()) Drop(s); Hello(); if (on) foreach (var id in people.Keys.ToList()) Offer(id); Render(); }); }
+  public void SetCam(bool on) { Do(delegate { if (!IsIn(Me)) on = false; cam = on; if (!on) foreach (var s in pipes.Where(x => x.Value.Out && x.Value.Cam).Select(x => x.Key).ToList()) Drop(s); Hello(); if (on) foreach (var id in people.Keys.ToList()) Offer(id, true); Render(); }); }
   public void Watch(string id, bool on) { Do(delegate { if (on) hidden.Remove(id); else hidden.Add(id); Send(on ? M.Watch : M.Unwatch, id); if (!on) foreach (var s in pipes.Where(x => !x.Value.Out && x.Value.Peer == id).Select(x => x.Key).ToList()) Drop(s); Render(); }); }
 
   void Save() { string first; Person c; first = people.TryGetValue(creatorId, out c) ? c.Name : people.Values.Select(p => p.Name).FirstOrDefault() ?? ""; Remember(new SavedRoom { Code = Code, At = Now, Own = Me == creatorId && IsIn(Me), Name = first, Pair = IsIn(Me) ? savedPair : null, Box = IsIn(Me) ? savedBox : null, Records = entries.Values.Concat(removals.Values).ToList() }); }
   void Render() {
-    if (Changed == null || closed) return; var v = new RoomView { In = IsIn(Me), Online = relays.Any(r => r.Ready), Conflict = conflict, Notice = notice, Problem = problem, Code = Code }; if (v.In) v.People.Add(new RoomView.Person { Id = Me, Name = myName, Me = true, Live = live }); foreach (var p in people) v.People.Add(new RoomView.Person { Id = p.Key, Name = p.Value.Name, Live = p.Value.Live, Hidden = hidden.Contains(p.Key) }); foreach (var w in waiting) v.Waiting.Add(new RoomView.Person { Id = w.Key, Name = w.Value.Name }); Changed(v);
+    if (Changed == null || closed) return; var v = new RoomView { In = IsIn(Me), Online = relays.Any(r => r.Ready), Conflict = conflict, Notice = notice, Problem = problem, Code = Code }; if (v.In) v.People.Add(new RoomView.Person { Id = Me, Name = myName, Me = true, Live = live, Cam = cam }); foreach (var p in people) v.People.Add(new RoomView.Person { Id = p.Key, Name = p.Value.Name, Live = p.Value.Live, Cam = p.Value.Cam, Hidden = hidden.Contains(p.Key) }); foreach (var w in waiting) v.Waiting.Add(new RoomView.Person { Id = w.Key, Name = w.Value.Name }); Changed(v);
   }
 #if TEST
-  static readonly bool pt = Environment.GetEnvironmentVariable("P2P_PT") != null;
+  static readonly bool system = Environment.GetEnvironmentVariable("P2P_PT") != null;
 #else
-  static readonly bool pt = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "pt";
+  static readonly bool system = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "pt";
 #endif
-  internal static string T(string p, string e) { return pt ? p : e; }
+  // Every text used so far is remembered with its pair, so the language can change with the window open.
+  static volatile bool pt = system; static readonly ConcurrentDictionary<string, string[]> pairs = new ConcurrentDictionary<string, string[]>();
+  internal static string T(string p, string e) { if (!pairs.ContainsKey(p) || !pairs.ContainsKey(e)) pairs[p] = pairs[e] = new[] { p, e }; return pt ? p : e; }
+  internal static string Again(string s) { string[] x; return s != null && pairs.TryGetValue(s, out x) ? x[pt ? 0 : 1] : s; }
+  internal static void Speak(int language) { pt = language == 0 ? system : language == 1; }   // 0 follows Windows, 1 Portuguese, 2 English
   public void Dispose() {
     if (closed) return; var done = new ManualResetEvent(false); Do(delegate { try { foreach (var s in pipes.Keys.ToList()) Drop(s); var m = Seal(M.Bye, "", null); System.Threading.Tasks.Task.WaitAll(relays.Select(r => r.Publish(m)).ToArray(), 700); } finally { closed = true; done.Set(); } }); done.WaitOne(1500); closed = true; lock (timers) foreach (var t in timers.ToList()) t.Dispose(); System.Threading.Tasks.Task.WaitAll(relays.Select(r => r.Close()).ToArray(), 1000); hub.Dispose(); work.CompleteAdding(); if (claim != null) claim.Dispose();
   }

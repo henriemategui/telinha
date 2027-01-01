@@ -3,7 +3,7 @@
 <p align="center"><b>Share your screen with friends, straight from one PC to another (P2P).</b><br>Up to 60 FPS, with game sound, no account and no install.</p>
 <p align="center"><a href="README.md">Português</a> · English</p>
 
-### [⬇ Download for Windows (Telinha-2.0.0.exe)](dist/Telinha-2.0.0.exe?raw=true)
+### [⬇ Download for Windows (Telinha-2.1.0.exe)](dist/Telinha-2.1.0.exe?raw=true)
 
 Free · a single file under 1 MB · [got a virus warning?](#virus-warning)
 
@@ -21,6 +21,7 @@ Free · a single file under 1 MB · [got a virus warning?](#virus-warning)
 | 🎮 **Made for games** | Up to 60 FPS, at original resolution if your connection can take it. |
 | 🔇 **Game sound, no call** | Your PC's sound goes along and the Discord desktop app stays out. You still hear everyone. |
 | 👥 **Several screens at once** | More than one person can share in the same room, with up to 16 people. |
+| 📷 **Camera, if you like** | Turn yours on along with your screen. It opens only when you click, without the microphone. |
 | 🔒 **Only people you approve** | The code is not enough: someone in the room has to let them in. |
 | ⚡ **Truly light** | A native Windows program: it opens no browser and uses the graphics card to send the picture. |
 | 🌸 **Your style** | Ten themes, all in light and dark. |
@@ -39,7 +40,7 @@ Everyone needs Telinha: whoever shares and whoever watches.
 
 **1. Open the program**
 
-[Download the file](dist/Telinha-2.0.0.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
+[Download the file](dist/Telinha-2.1.0.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
 
 **2. Get into the same room**
 
@@ -53,16 +54,19 @@ Everyone needs Telinha: whoever shares and whoever watches.
 
 Click **Share**, pick a monitor or a window and click **Start**. To stop, click **Stop sharing**.
 
+Want to be seen? The camera button next to **Share** turns yours on and off.
+
 **Good to know**
 
 - **The room has no owner.** Anyone approved can accept, decline and remove people. If the creator leaves or drops, the room goes on.
 - **To come back later**, click the room under **Recent rooms**. Anyone already approved gets back in without asking.
-- **For a better view**, click a screen to enlarge it, or double-click for full screen.
+- **For a better view**, click a screen to enlarge it: the others go small to its side, and one click swaps which is big. Double-click for full screen.
 
 ## If something doesn't work
 
 | What happens | What to do |
 |---|---|
+| The camera does not open | Close other programs using the camera and check that it is allowed in Settings, Privacy & security, Camera. |
 | The picture freezes or looks blurry | The sharer can lower the picture size or use 30 FPS. Each extra viewer uses more upload. |
 | A game window freezes in the stream | Share the whole monitor instead of the window. |
 | “Could not connect directly to…” | One of the networks blocks P2P, which is common at work, on campus and on mobile data. Try another network. |
@@ -75,11 +79,14 @@ Still stuck? [Open an issue](https://github.com/henriemategui/telinha/issues) sa
 
 - **Quality:** the sharer picks 720p, 1080p or original size, at 30 or 60 FPS, even while streaming.
 - **Sound:** leaves the Discord desktop app out by default, and you can include it. Telinha's own sounds are never sent.
-- **Your own screen:** shows up in the room while you share. You can hide it with the **…** button. When you share a whole monitor with it visible, Telinha's window stays out of the picture.
+- **Your own screen:** shows up in the room while you share. You can hide it with the **…** button.
+- **Camera:** shows next to the screens, at up to 720p. If the PC has more than one, pick it with the **…** button. It carries no sound: to talk, use your usual call. Only people on version 2.1 or newer see it.
+- **Out of screenshots:** while you share a whole monitor, Telinha's window stays out of the stream and of screenshots taken on your PC. To make it show, untick **Hide Telinha from screenshots** under the **…** button. This does not stop others from taking screenshots of what they receive.
 - **Floating window:** watch a screen in a small window above your game or another program, without taking focus from it. Drag it to move, pull the edges to resize and double-click to return to the room. It does not show over games in exclusive full screen: use borderless window mode for those.
 - **Volume:** each viewer sets the volume of each screen for themselves.
 - **Stop watching:** a screen you stop watching is no longer sent to you.
-- **Sound alerts:** short sounds when someone asks to join, joins, leaves, starts or stops sharing. You can turn them off.
+- **Sound alerts:** short sounds when someone asks to join, joins, leaves, or starts or stops a screen or camera, and when you do the same. You can turn them off.
+- **Language:** Portuguese or English. It follows Windows, and you can change it on the start screen or with the **…** button, without leaving the room.
 - **Notification area:** hide the window in the tray. The room and your stream keep running.
 - **Updates:** when a new version is out, an **Update** button shows up. It downloads, restarts and returns to the same room. The program only accepts versions signed with the publisher's key.
 - **What stays on the PC:** your name, theme, preferences and last 5 rooms, in one file encrypted by Windows for your user (`%LOCALAPPDATA%\Telinha`). **Erase saved data**, under the version on the start screen, removes it all.
@@ -89,6 +96,7 @@ Still stuck? [Open an issue](https://github.com/henriemategui/telinha/issues) sa
 ## Security
 
 - Video and sound go directly between participants, encrypted with AES-256.
+- Nobody in the room can turn your camera on: it opens only with your click, and you see your own picture while it is on.
 - The code only lets someone ask to join. Names, screens and connection data use keys that are handed only to approved people and replaced when someone leaves or is removed.
 - Public MQTT relays (EMQX, HiveMQ, Mosquitto) help the participants find each other. They see IP addresses and encrypted data. STUN servers (Google, Cloudflare) also see IP addresses.
 - Approved participants can see each other's IP address. Names are not verified.
@@ -104,7 +112,7 @@ Windows, your browser or your antivirus may warn you when downloading or opening
 
 - The program is new and few people have downloaded it, so it has no reputation yet.
 - The `.exe` has no commercial code-signing certificate, which costs money.
-- It captures the PC's screen and sound and updates itself. That is what it is meant to do, but it also draws an antivirus's attention.
+- It captures the PC's screen, its sound and the camera (if you turn it on) and updates itself. That is what it is meant to do, but it also draws an antivirus's attention.
 
 **How to check**
 
