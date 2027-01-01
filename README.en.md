@@ -1,17 +1,18 @@
-# P2P Screen Share: free group screen sharing, no account needed
+<p align="center"><img src="docs/logo.png" width="112" alt="Telinha logo"></p>
+<h1 align="center">Telinha</h1>
+<p align="center"><b>Share your screen with friends, straight from one PC to another (P2P).</b><br>Up to 60 FPS, with game sound, no account and no install.</p>
+<p align="center"><a href="README.md">Português</a> · English</p>
 
-[Português](README.md) · English
+### [⬇ Download for Windows (Telinha-2.0.0.exe)](dist/Telinha-2.0.0.exe?raw=true)
 
-**Show your screen to friends at up to 60 FPS, with the game's sound and without your Discord call in it.** Open one file, send a code and you're set: the picture goes straight from your PC to theirs (P2P).
-
-### [⬇ Download for Windows (P2PScreenShare-1.0.7.exe)](dist/P2PScreenShare-1.0.7.exe?raw=true)
-
-Free · under 1 MB · no install · no account · [got a virus warning?](#virus-warning)
+Free · a single file under 1 MB · [got a virus warning?](#virus-warning)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/room-en-dark.png">
-  <img src="docs/room-en-light.png" alt="A P2P Screen Share room with two people sharing their screens at once and a request to join waiting for approval">
+  <img src="docs/room-en-light.png" alt="A Telinha room with two people sharing their screens and a request to join waiting for approval">
 </picture>
+
+*Telinha* is Portuguese for "little screen".
 
 ## Why use it
 
@@ -21,67 +22,74 @@ Free · under 1 MB · no install · no account · [got a virus warning?](#virus-
 | 🔇 **Game sound, no call** | Your PC's sound goes along and the Discord desktop app stays out. You still hear everyone. |
 | 👥 **Several screens at once** | More than one person can share in the same room, with up to 16 people. |
 | 🔒 **Only people you approve** | The code is not enough: someone in the room has to let them in. |
-| ⚡ **Straight between PCs** | Video and sound are encrypted and go through no server, ours or anyone's. |
-| 🪶 **Open, use, close** | Nothing to install, no email or password. |
+| ⚡ **Truly light** | A native Windows program: it opens no browser and uses the graphics card to send the picture. |
+| 🌸 **Your style** | Ten themes, all in light and dark. |
 
-Good for gaming with friends, studying together, helping someone with their PC or showing your work.
+## Pick your theme
+
+![Six Telinha themes: Sakura, Lavender, Mint, Strawberry, Neon and Midnight](docs/themes-en.png)
+
+**Sakura** petals, **Lavender** sparkles, **Mint** leaves, **Sky** clouds, **Strawberry** hearts, **Neon** lights and **Midnight** stars. Prefer it plain? There's **Honey**, **Peach** and **Graphite**.
+
+Change it on the start screen or with the **…** button in the room. Everyone sees the theme they picked, and the drawings can be turned off.
 
 ## How to use
 
-Everyone needs the program: whoever shares and whoever watches.
+Everyone needs Telinha: whoever shares and whoever watches.
 
 **1. Open the program**
 
-[Download the file](dist/P2PScreenShare-1.0.7.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
+[Download the file](dist/Telinha-2.0.0.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
 
 **2. Get into the same room**
 
 | Creating the room | Joining the room |
 |---|---|
 | Enter your name and click **Create room**. | Enter your name. |
-| Click **Copy code** and send it to your friends. | Paste the code and click **Join**. |
+| Click **Invite** to copy the code and send it to your friends. | Paste the code and click **Join**. |
 | When the request shows up, click **Allow**. | Wait for someone in the room to approve you. |
 
 **3. Show your screen**
 
-Click **Share screen** and pick a monitor, window or tab. To stop, click **Stop sharing**.
+Click **Share**, pick a monitor or a window and click **Start**. To stop, click **Stop sharing**.
 
 **Good to know**
 
 - **The room has no owner.** Anyone approved can accept, decline and remove people. If the creator leaves or drops, the room goes on.
-- **To come back later**, click the room under **Recent rooms**. Anyone already approved gets back in without asking, and can even reopen the empty room with the same code.
-- **For a better view**, click a screen to expand it.
+- **To come back later**, click the room under **Recent rooms**. Anyone already approved gets back in without asking.
+- **For a better view**, click a screen to enlarge it, or double-click for full screen.
 
 ## If something doesn't work
 
 | What happens | What to do |
 |---|---|
-| The picture freezes or looks blurry | The sharer can lower the quality or FPS. Each extra viewer uses more upload. |
+| The picture freezes or looks blurry | The sharer can lower the picture size or use 30 FPS. Each extra viewer uses more upload. |
 | A game window freezes in the stream | Share the whole monitor instead of the window. |
-| “Could not connect directly” | One of the networks blocks P2P, which is common at work, on campus and on mobile data. Try another network. |
-| “Incomplete code” | Copy and paste the whole code, without cutting the start or the end. |
-| Your version doesn't match the room's | Click **Update** or **Check for updates**. |
-| “Sound paused” | More than one Discord is open. Close one of them. |
+| “Could not connect directly to…” | One of the networks blocks P2P, which is common at work, on campus and on mobile data. Try another network. |
+| “That code is incomplete” | Copy and paste the whole code, without cutting the start or the end. |
+| The room uses another version | Everyone needs the same one: click **Update** or **Check for updates**. |
 
-Still stuck? [Open an issue](https://github.com/henriemategui/p2p-screen-share/issues) saying what happened and which version you have.
+Still stuck? [Open an issue](https://github.com/henriemategui/telinha/issues) saying what happened and which version you have.
 
 ## All features
 
-- **Quality:** the sharer picks resolution (480p to original) and 15, 30 or 60 FPS, even while streaming.
-- **Sound:** leaves the Discord desktop app out by default. Untick **Leave Discord sound out** to include it.
+- **Quality:** the sharer picks 720p, 1080p or original size, at 30 or 60 FPS, even while streaming.
+- **Sound:** leaves the Discord desktop app out by default, and you can include it. Telinha's own sounds are never sent.
+- **Your own screen:** shows up in the room while you share. You can hide it with the **…** button. When you share a whole monitor with it visible, Telinha's window stays out of the picture.
+- **Floating window:** watch a screen in a small window above your game or another program, without taking focus from it. Drag it to move, pull the edges to resize and double-click to return to the room. It does not show over games in exclusive full screen: use borderless window mode for those.
 - **Volume:** each viewer sets the volume of each screen for themselves.
-- **Floating window:** pop a screen out on top of your other programs.
 - **Stop watching:** a screen you stop watching is no longer sent to you.
-- **Sound alerts:** short sounds when someone asks to join, joins, leaves, starts or stops sharing. You can turn them off in the room.
-- **Dark mode:** follows Windows, or pick it yourself.
-- **Notification area:** the arrow in the title bar hides the window near the clock. The room and your stream keep running.
-- **Updates:** when a new version is out, the app shows an **Update** button. It downloads, restarts and returns to the same room. The program only accepts versions signed with the publisher's key.
-- **What stays on the PC:** your name, language, volume, quality and last 5 rooms, in one file encrypted by Windows for your user (`%LOCALAPPDATA%\P2PScreenShare`). **Erase saved data** on the start screen removes it. The app uses the Edge (or Chrome) already on the PC with a temporary profile, deleted on exit.
+- **Sound alerts:** short sounds when someone asks to join, joins, leaves, starts or stops sharing. You can turn them off.
+- **Notification area:** hide the window in the tray. The room and your stream keep running.
+- **Updates:** when a new version is out, an **Update** button shows up. It downloads, restarts and returns to the same room. The program only accepts versions signed with the publisher's key.
+- **What stays on the PC:** your name, theme, preferences and last 5 rooms, in one file encrypted by Windows for your user (`%LOCALAPPDATA%\Telinha`). **Erase saved data**, under the version on the start screen, removes it all.
+
+**Coming from P2P Screen Share?** Telinha is its new version. Click **Update** in the old program. Old rooms don't open in the new version: create one and send the code again.
 
 ## Security
 
-- Video and sound go directly between participants, encrypted by WebRTC.
-- The code only lets someone ask to join. Names, screens and connection data use keys that are handed only to approved people and replaced when someone leaves or is removed. Someone removed only comes back if approved again.
+- Video and sound go directly between participants, encrypted with AES-256.
+- The code only lets someone ask to join. Names, screens and connection data use keys that are handed only to approved people and replaced when someone leaves or is removed.
 - Public MQTT relays (EMQX, HiveMQ, Mosquitto) help the participants find each other. They see IP addresses and encrypted data. STUN servers (Google, Cloudflare) also see IP addresses.
 - Approved participants can see each other's IP address. Names are not verified.
 - This is **not an anonymity tool**: it does not hide your IP address.
@@ -90,13 +98,13 @@ Still stuck? [Open an issue](https://github.com/henriemategui/p2p-screen-share/i
 
 ## Virus warning
 
-Windows, your browser or your antivirus may warn you when downloading or opening the program. Microsoft Defender has flagged version 1.0.1 as `Trojan:Win32/Wacatac.B!ml`. The `!ml` ending means it was an automatic estimate (machine learning), not a match with a known virus. We believe it is a false positive.
+Windows, your browser or your antivirus may warn you when downloading or opening the program. Microsoft Defender has flagged the old version 1.0.1 as `Trojan:Win32/Wacatac.B!ml`. The `!ml` ending means it was an automatic estimate (machine learning), not a match with a known virus. We believe it is a false positive.
 
 **Why it happens**
 
 - The program is new and few people have downloaded it, so it has no reputation yet.
 - The `.exe` has no commercial code-signing certificate, which costs money.
-- It captures the PC's sound, opens the browser and updates itself. That is what it is meant to do, but it also draws an antivirus's attention.
+- It captures the PC's screen and sound and updates itself. That is what it is meant to do, but it also draws an antivirus's attention.
 
 **How to check**
 
@@ -104,17 +112,17 @@ Windows, your browser or your antivirus may warn you when downloading or opening
 2. Check that the file arrived complete and unchanged. In PowerShell, inside the download folder, run the command below and compare the result with the second line of [`dist/update.txt`](dist/update.txt):
 
    ```powershell
-   Get-FileHash .\P2PScreenShare*.exe
+   Get-FileHash .\Telinha*.exe
    ```
 
    This shows the file is the one published here. On its own, it does not prove the file is safe.
-3. So you don't have to take our word for it, read the code ([`P2PScreenShare.cs`](P2PScreenShare.cs) and [`index.html`](index.html)) and build it yourself with `build.cmd`.
+3. So you don't have to take our word for it, read the code ([`src`](src)) and build it yourself with `build.cmd`.
 
 **If you get a warning**
 
 - Don't turn off your antivirus. If in doubt, don't open the file.
 - You can [send the file to Microsoft for analysis](https://www.microsoft.com/wdsi/filesubmission) as a possible false positive.
-- [Tell us](https://github.com/henriemategui/p2p-screen-share/issues) the program version and the exact name of the warning.
+- [Tell us](https://github.com/henriemategui/telinha/issues) the program version and the exact name of the warning.
 
 ## Limits
 
@@ -124,4 +132,4 @@ Windows, your browser or your antivirus may warn you when downloading or opening
 
 ## Build and publish
 
-`build.cmd` builds the program with the compiler that ships with Windows. `publish.cmd 1.0.8` builds, signs and pushes a new version. The private signing key stays on the publisher's PC, outside the repository. If you fork this project, clear `PublicKey` and `Repository`, set `AppVersion` back to `0.0.0` in `P2PScreenShare.cs`, then run `publish.cmd 1.0.0 owner/repository`.
+`build.cmd` builds the program with the compiler that ships with Windows. `publish.cmd 2.0.1` builds, signs and pushes a new version. The private signing key stays on the publisher's PC, outside the repository. If you fork this project, clear `PublicKey` and `Repository`, set `AppVersion` back to `0.0.0` in `src/Update.cs`, then run `publish.cmd 1.0.0 owner/repository`.

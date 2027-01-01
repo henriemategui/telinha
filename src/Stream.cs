@@ -1,0 +1,41 @@
+using System; using System.Collections.Generic; using System.Linq; using System.Runtime.InteropServices; using System.Threading; using System.Windows.Forms; using Timer = System.Threading.Timer;
+// My screen: captured and encoded once, sent to each viewer.
+sealed class Share : IDisposable {
+  readonly Gpu g; readonly Encoder enc; readonly Capture cap; readonly List<Sending> to = new List<Sending>(); readonly Timer tune; int captured, made; readonly int max; int bits; public string Codec { get { return enc.Name; } } public event Action Ended; volatile bool stopped;
+  public readonly PcSound Sound;
+  public Share(IntPtr target, bool monitor, int maxHeight, int fps, bool everything) {
+    g = new Gpu(); Encoder e = null; cap = new Capture(g, target, monitor, delegate(IntPtr t, int tw, int th, int w, int h) { captured++; lock (look) { if (stopped) return; Marshal.AddRef(t); C.Free(ref last); last = t; lw = tw; lh = th; pw = w; ph = h; if (mirror != null) mirror(t, tw, th, w, h); } if (e == null || !Watched) return; if (bits < e.W * (double)e.H * fps * 0.03 && (captured & 1) == 0) return; e.Frame(t, tw, th, w, h, Clock.Now); });   // on slow connections, fewer frames but sharper
+    double k = maxHeight == 0 ? 1 : Math.Min(1, Math.Min(maxHeight / (double)cap.Height, maxHeight * 16 / 9.0 / cap.Width)); k = Math.Min(k, 4096.0 / Math.Max(cap.Width, cap.Height)); int ow = Math.Max(160, (int)(cap.Width * k)) + 1 & ~1, oh = Math.Max(128, (int)(cap.Height * k)) + 1 & ~1; max = (int)Math.Min(40e6, Math.Max(1.5e6, ow * (double)oh * fps * 0.13)); bits = (int)Math.Min(max, 5e6);
+    try { e = enc = new Encoder(g, ow, oh, fps, bits, delegate(byte[] d, bool full, long stamp) { made++; foreach (var s in All()) s.Frame(d, full, stamp, ow, oh); }); } catch { cap.Dispose(); g.Dispose(); throw; }
+    cap.Ended += delegate { var x = Ended; if (x != null) x(); }; cap.Start(fps); Sound = new PcSound(everything, delegate { return Watched; }, delegate(byte[] now, byte[] before, uint number, bool last) { foreach (var s in All()) s.Sound(now, before, number, last); }); tune = new Timer(delegate { Tune(); }, null, 200, 200);
+  }
+  // My own picture, straight from the capture: nothing is encoded or sent for it. A still window sends one frame only, so the last one is kept.
+  readonly object look = new object(); Action<IntPtr, int, int, int, int> mirror; IntPtr last; int lw, lh, pw, ph; public Gpu Gpu { get { return g; } } public void Mirror(Action<IntPtr, int, int, int, int> to) { lock (look) { mirror = to; if (to != null && last != IntPtr.Zero) to(last, lw, lh, pw, ph); } }
+  Sending[] All() { lock (to) return to.ToArray(); } bool Watched { get { lock (to) return to.Count > 0; } }
+  public void Add(Link l) { var s = new Sending(l, max, delegate { if (!stopped) enc.Key(); }); lock (to) to.Add(s); l.Closed += delegate { lock (to) to.Remove(s); }; if (l.IsClosed) lock (to) { to.Remove(s); s.Dispose(); } }
+  void Tune() { var l = All().Where(s => s.Link.Connected).ToArray(); if (l.Length == 0) return; int b = (int)l.Min(s => s.Rate); if (Math.Abs(b - bits) > bits * 0.04) { bits = b; enc.SetBits(b); } }   // one encoding for everyone: the slowest viewer sets the quality
+#if TEST
+  public string Count() { return "captados " + captured + " descartados " + enc.Dropped + " codificados " + made; }
+#endif
+  public string Describe(ref long last) { var l = All(); long n = l.Sum(s => s.Bytes), was = last; last = n; return ((n - was) * 8 / 1e6).ToString("0.0") + " Mbps, " + l.Count(s => s.Link.Connected) + Room.T(" assistindo", " watching"); } public int Bits { get { return bits; } } public Sending First { get { return All().FirstOrDefault(); } }
+  public void Dispose() { if (stopped) return; stopped = true; Sound.Dispose(); tune.Dispose(); cap.Dispose(); enc.Dispose(); foreach (var s in All()) s.Dispose(); lock (look) { mirror = null; C.Free(ref last); } g.Dispose(); }
+}
+// Someone's screen: receive, decode, draw.
+sealed unsafe class Viewer : Control {
+  Gpu g; Decoder dec; Converter conv; IntPtr chain, lastTex; int cw, ch, w, h, sizeW, sizeH, lastSlice, texW, texH; readonly object gate = new object(); public volatile int Shown; public string Error = ""; public readonly Receiving Net; public readonly Speaker Speaker; readonly Share mine; public volatile bool Idle; public bool Mine { get { return mine != null; } } public readonly string Peer; public int PictureWidth { get { return w; } } public int PictureHeight { get { return h; } }
+  public Action<System.Drawing.Graphics> Blank; public Action Reshaped; public Viewer(string peer, Link l) { Peer = peer; SetStyle(ControlStyles.Opaque | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.Selectable | ControlStyles.StandardDoubleClick, true); Speaker = new Speaker(); Net = new Receiving(l); Net.Sound = Speaker.Got; }
+  public Viewer(string me, Share s) { Peer = me; mine = s; SetStyle(ControlStyles.Opaque | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.Selectable | ControlStyles.StandardDoubleClick, true); }
+  void Reflect(IntPtr t, int tw, int th, int w, int h) { lock (gate) { bool other = this.w != w || this.h != h; this.w = w; this.h = h; if (other && Reshaped != null) Reshaped(); try { Draw(t, 0, tw, th); } catch (COMException e) { Error = e.Message; } } }
+  protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Measure(); lock (gate) { if (g == null) { if (mine != null) g = mine.Gpu; else { g = new Gpu(); dec = new Decoder(g, Draw); } } C.Free(ref chain); if (conv != null) conv.Dispose(); conv = null; chain = g.SwapChain(Handle, sizeW, sizeH); cw = sizeW; ch = sizeH; } if (mine != null) mine.Mirror(Reflect); else Net.Ready = Got; }
+  public volatile bool Still; protected override void WndProc(ref System.Windows.Forms.Message m) { if (m.Msg == 0x84 && Still) { m.Result = C.N(-1); return; } base.WndProc(ref m); }   // the floating window handles the mouse
+  void Measure() { sizeW = Math.Max(16, ClientSize.Width); sizeH = Math.Max(16, ClientSize.Height); }
+  protected override void OnPaint(PaintEventArgs e) { if (Shown == 0) { if (Blank != null) Blank(e.Graphics); else e.Graphics.Clear(BackColor); } else Redraw(); } protected override void OnResize(EventArgs e) { base.OnResize(e); Measure(); Redraw(); }
+  void Got(byte[] d, int n, int w, int h) { lock (gate) { if (dec == null) return; bool other = this.w != w || this.h != h; this.w = w; this.h = h; if (other && Reshaped != null) Reshaped(); try { dec.Decode(d, n); Error = ""; } catch (COMException e) { Error = e.Message; Net.Again(); } } }
+  void Draw(IntPtr t, int slice, int tw, int th) { if (chain == IntPtr.Zero || w < 16 || h < 16 || w > tw || h > th) return; Marshal.AddRef(t); C.Free(ref lastTex); lastTex = t; lastSlice = slice; texW = tw; texH = th; if (Idle) return; Put(); if (Shown++ == 0) Hub.Note("primeiro quadro na tela"); }
+  void Redraw() { lock (gate) if (chain != IntPtr.Zero && lastTex != IntPtr.Zero) try { Put(); } catch (COMException e) { Error = e.Message; } }
+  void Put() {
+    if (cw != sizeW || ch != sizeH) { cw = sizeW; ch = sizeH; C.Call(g.Context, 110); C.Ok(C.Call(chain, 13, IntPtr.Zero, C.N(cw), C.N(ch), IntPtr.Zero, IntPtr.Zero), "ResizeBuffers"); } if (conv == null || !conv.Fits(texW, texH, cw, ch)) { if (conv != null) conv.Dispose(); conv = new Converter(g, texW, texH, cw, ch, false, mine != null); }
+    IntPtr b; C.Ok(C.Call(chain, 9, IntPtr.Zero, C.Id(Gpu.Tex2D), (IntPtr)(&b)), "GetBuffer"); try { conv.Run(lastTex, lastSlice, w, h, b); } finally { Marshal.Release(b); } C.Call(chain, 8, IntPtr.Zero, IntPtr.Zero);
+  }
+  protected override void Dispose(bool all) { if (mine != null) mine.Mirror(null); else { Net.Sound = null; Speaker.Dispose(); Net.Dispose(); Net.Ready = null; } lock (gate) { C.Free(ref lastTex); if (conv != null) conv.Dispose(); conv = null; C.Free(ref chain); if (dec != null) dec.Dispose(); dec = null; if (g != null && mine == null) g.Dispose(); g = null; } base.Dispose(all); }
+}

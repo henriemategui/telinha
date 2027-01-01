@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 Add-Type -AssemblyName System.Security
 $utf8 = New-Object Text.UTF8Encoding $true
-$source = "$PSScriptRoot\P2PScreenShare.cs"
+$source = "$PSScriptRoot\src\Update.cs"
 $original = $code = [IO.File]::ReadAllText($source)
 function Get-Field($name) { [regex]::Match($code, "const string $name = `"([^`"]*)`"").Groups[1].Value }
 function Set-Field($name, $value) { [regex]::Replace($script:code, "(const string $name = )`"[^`"]*`"", { param($m) $m.Groups[1].Value + '"' + $value + '"' }) }
@@ -37,8 +37,8 @@ try {
   & "$PSScriptRoot\build.cmd"; if ($LASTEXITCODE) { throw 'The build failed.' }
   New-Item -ItemType Directory -Force dist | Out-Null
   Copy-Item P2PScreenShare.exe dist\P2PScreenShare.exe -Force   # name the update button downloads
-  Get-ChildItem dist -Filter 'P2PScreenShare-*.exe' | Remove-Item
-  Copy-Item P2PScreenShare.exe "dist\P2PScreenShare-$Version.exe"   # name people download
+  Get-ChildItem dist | Where-Object Name -match '^(Telinha|P2PScreenShare)-[\d.]+\.exe$' | Remove-Item
+  Copy-Item P2PScreenShare.exe "dist\Telinha-$Version.exe"   # name people download
   $hash = (Get-FileHash dist\P2PScreenShare.exe -Algorithm SHA256).Hash.ToLower()
   $signature = $rsa.SignData([Text.Encoding]::ASCII.GetBytes("P2PScreenShare|$Version|$hash"), [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pss)
   $manifest = "$Version`n$hash`n$([Convert]::ToBase64String($signature))`n"
@@ -48,7 +48,7 @@ try {
 foreach ($file in 'README.md', 'README.en.md') {
   if (-not (Test-Path $file)) { continue }
   $text = [IO.File]::ReadAllText("$PSScriptRoot\$file")
-  [IO.File]::WriteAllText("$PSScriptRoot\$file", [regex]::Replace($text, 'P2PScreenShare(-\d+\.\d+\.\d+)?\.exe(?=\)\]\(|\?raw)', "P2PScreenShare-$Version.exe"))
+  [IO.File]::WriteAllText("$PSScriptRoot\$file", [regex]::Replace($text, 'Telinha(-\d+\.\d+\.\d+)?\.exe(?=\)\]\(|\?raw)', "Telinha-$Version.exe"))
 }
 Write-Host "Version $Version built and signed."
 if ($NoPush) { return }

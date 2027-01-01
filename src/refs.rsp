@@ -1,0 +1,4 @@
+/nologo /unsafe /optimize /platform:x64 /win32icon:icon.ico /win32manifest:app.manifest
+/r:System.Runtime.dll /r:System.Runtime.InteropServices.WindowsRuntime.dll /r:System.Runtime.WindowsRuntime.dll
+/r:C:\Windows\System32\WinMetadata\Windows.Foundation.winmd /r:C:\Windows\System32\WinMetadata\Windows.Graphics.winmd
+/r:System.Security.dll /r:System.Runtime.Serialization.dll
