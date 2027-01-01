@@ -17,7 +17,7 @@ Português · [English](README.en.md)
 1. Escreva seu nome e clique em **Criar sala**.
 2. Clique em **Copiar código** e mande para quem vai entrar.
 3. A pessoa abre o mesmo programa, cola o código, e você clica em **Permitir**.
-4. Quem já foi aprovado também pode aceitar ou recusar novas pessoas. Quem criou a sala precisa estar nela.
+4. A sala não tem dono: todos os aprovados podem aceitar, recusar e remover pessoas. Ninguém depende de ninguém: se quem criou sair ou cair, nada muda, e qualquer aprovado pode voltar direto ou reabrir a sala vazia com o mesmo código.
 5. Clique em **Compartilhar tela** e escolha monitor, janela ou aba.
 
 ## Recursos
@@ -34,7 +34,7 @@ Português · [English](README.en.md)
 ## Segurança e privacidade
 
 - Vídeo e som vão direto entre os participantes, criptografados pelo WebRTC.
-- O código só permite pedir para entrar. Nomes, telas e dados de conexão usam uma chave entregue apenas a quem foi aprovado e trocada quando alguém é removido.
+- O código só permite pedir para entrar. Nomes, telas e dados de conexão usam chaves entregues apenas a quem foi aprovado e trocadas quando alguém sai ou é removido. Quem foi removido só volta se for aprovado de novo.
 - Relays MQTT públicos (EMQX, HiveMQ, Mosquitto) ajudam os participantes a se encontrar. Eles veem endereços IP e dados cifrados. Servidores STUN (Google, Cloudflare) também veem endereços IP.
 - Participantes aprovados podem ver o IP uns dos outros. Os nomes não são verificados.
 - Isto **não é uma ferramenta de anonimato**: se você precisa esconder seu IP, este programa não faz isso.
@@ -63,4 +63,4 @@ Gostou? Deixe uma ⭐ para mais gente encontrar. Achou um problema? [Abra uma is
 
 ## Compilar e publicar
 
-O `build.cmd` gera o programa com o compilador que já vem no Windows. O `publish.cmd 1.0.4` compila, assina e envia uma versão nova. A chave privada de assinatura fica no PC de quem publica, fora do repositório. Se você fizer um fork, esvazie `PublicKey` e `Repository`, volte `AppVersion` para `0.0.0` em `P2PScreenShare.cs` e rode `publish.cmd 1.0.0 dono/repositorio`.
+O `build.cmd` gera o programa com o compilador que já vem no Windows. O `publish.cmd 1.0.5` compila, assina e envia uma versão nova. A chave privada de assinatura fica no PC de quem publica, fora do repositório. Se você fizer um fork, esvazie `PublicKey` e `Repository`, volte `AppVersion` para `0.0.0` em `P2PScreenShare.cs` e rode `publish.cmd 1.0.0 dono/repositorio`.

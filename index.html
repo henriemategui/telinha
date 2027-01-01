@@ -44,7 +44,7 @@
   #news { flex: 1 }
   #foot { display: flex; flex-wrap: wrap; gap: 2px 4px; justify-content: space-between; align-items: center; min-height: 30px; color: var(--soft) }
   #foot small { font-size: 14px }
-  #lang, #forget, #check {  padding: 2px 0; border: 0; background: none; font-size: 14px; text-decoration: underline; text-underline-offset: 3px }
+  #lang, #forget, #check, #roomcheck {  padding: 2px 0; border: 0; background: none; font-size: 14px; text-decoration: underline; text-underline-offset: 3px }
   #error { margin: 0; min-height: 25px; color: #96291c }
 
   #room { flex: 1; min-height: 0; display: flex; flex-direction: column }
@@ -83,7 +83,7 @@
   #grid.focused figure:not(.big) .tools { display: none }
   #status { min-height: 25px; margin: 8px 20px 0; text-align: center; color: var(--soft); font-style: italic }
   #bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 8px 20px 12px }
-  #roomversion { min-height: 20px; margin-bottom: 10px; text-align: center; color: var(--soft) }
+  #about { display: flex; justify-content: center; align-items: center; gap: 16px; min-height: 24px; margin-bottom: 10px; color: var(--soft) }
   #roomupdate { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px; margin: 12px 20px 0; padding: 8px 14px; border-radius: 12px; background: var(--honey) }
   #roomupdate button { padding: 5px 16px }
   #stream { display: flex; gap: 10px }
@@ -136,7 +136,7 @@
     <button id="copy" data-tip="tipCopy"></button>
     <button id="leave" data-tip="tipLeave" data-t="leave"></button>
   </div>
-  <small id="roomversion"></small>
+  <div id="about"><small id="roomversion"></small><button id="roomcheck" class="link" hidden data-t="check" data-tip="tipCheck"></button></div>
 </div>
 
 <template id="i-screen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></template>
@@ -150,8 +150,8 @@
 <script>
 const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']
 // Raise only when a change stops older versions from sharing a room with this one.
-// Versions up to 1.0.1 do not send it and count as 1.
-const PROTOCOL = 1
+// 1: up to 1.0.3 (1.0.0 and 1.0.1 do not send it). 2: nobody runs the room.
+const PROTOCOL = 2
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] }
 const icon = name => $('i-' + name).content.cloneNode(true)
 const $ = id => document.getElementById(id)
@@ -166,7 +166,8 @@ const TEXT = {
     copyCode: 'Copiar código', copyLink: 'Copiar link', copied: 'Copiado', copyBy: 'Copie e mande para quem vai entrar:',
     wants: n => n + ' quer entrar', allow: 'Permitir', refuse: 'Recusar', remove: n => 'Remover ' + n, sharing: 'Compartilhando a tela',
     alone: 'Só você está na sala. Copie o código e mande para quem vai entrar.', quiet: 'Ninguém está compartilhando a tela.',
-    wait: 'Esperando alguém da sala deixar você entrar. Quem criou a sala precisa estar nela.', refused: 'Seu pedido para entrar foi recusado.', removed: 'Você foi removido da sala.',
+    tooMany: 'A sala já está cheia', conflict: 'Alguém removido desta sala está atrapalhando a entrada. Peça para criarem uma sala nova.',
+    wait: 'Esperando alguém da sala deixar você entrar…', refused: 'Seu pedido para entrar foi recusado.', removed: 'Você foi removido da sala.',
     connecting: 'Conectando…', blocked: n => `Não deu para conectar direto com ${n}: uma das redes bloqueia P2P`,
     noCapture: 'Não foi possível capturar a tela', noSound: 'O som parou: troque a tela ou compartilhe de novo', discords: 'Som pausado: há mais de um Discord aberto, feche um',
     expandMine: 'Expandir sua tela', expand: n => 'Expandir tela de ' + n, full: 'Tela cheia', quality: 'Qualidade da transmissão', original: 'Original', fps: 'Quadros por segundo', unmute: 'Ligar som', mute: 'Silenciar', volume: n => 'Volume de ' + n,
@@ -174,8 +175,8 @@ const TEXT = {
     roomVersion: (room, mine) => room === mine ? 'Versão ' + room : `Versão da sala ${room}, a sua é ${mine}`, tipRoomUpdate: 'Baixa a versão nova, reinicia e volta para esta sala',
     otherVersion: (room, mine) => `Esta sala usa a versão ${room}, que não combina com a sua (${mine}). Todos precisam da mesma: atualize o programa.`, shareAgain: 'Programa atualizado. Compartilhe a tela de novo',
     check: 'Procurar atualização', tipCheck: 'O programa já procura sozinho ao abrir e a cada 30 minutos', checking: 'Procurando…', latest: 'Você já tem a versão mais nova', checkFailed: 'Não deu para procurar. Veja a internet',
-    recent: 'Salas recentes', ownRoom: 'Sua sala', roomOf: n => 'Sala de ' + n, forget: 'Apagar dados salvos', tipForget: 'Apaga deste PC seu nome, suas preferências e as salas recentes',
-    tipOwnRoom: 'Reabre a sua sala com o mesmo código', tipRoom: 'Pede para entrar de novo. Quem criou a sala precisa estar nela',
+    recent: 'Salas recentes', ownRoom: 'Sala criada por você', roomOf: n => 'Sala de ' + n, forget: 'Apagar dados salvos', tipForget: 'Apaga deste PC seu nome, suas preferências e as salas recentes',
+    tipOwnRoom: 'Volta para a sala, ou reabre com o mesmo código se ela estiver vazia', tipRoom: 'Pede para entrar de novo',
     pointer: 'Mostrar meu mouse', tipPointer: 'Vale ao escolher a tela. Se o mouse sumir no seu jogo, desmarque e compartilhe de novo',
     noDiscord: 'Não enviar o som do Discord', tipDiscord: 'Você continua ouvindo a chamada. Desmarcado, quem assiste ouve todo o som do PC',
     tipCreate: 'Abre uma sala nova e gera um código para você mandar', tipJoin: 'Pede para entrar na sala do código colado', tipUpdate: 'Baixa a versão nova e reabre o programa',
@@ -195,7 +196,8 @@ const TEXT = {
     copyCode: 'Copy code', copyLink: 'Copy link', copied: 'Copied', copyBy: 'Copy this and send it to whoever is joining:',
     wants: n => n + ' wants to join', allow: 'Allow', refuse: 'Decline', remove: n => 'Remove ' + n, sharing: 'Sharing their screen',
     alone: 'You are alone in the room. Copy the code and send it to whoever is joining.', quiet: 'Nobody is sharing a screen.',
-    wait: 'Waiting for someone in the room to let you in. The room creator has to be there.', refused: 'Your request to join was declined.', removed: 'You were removed from the room.',
+    tooMany: 'The room is full', conflict: 'Someone removed from this room is getting in the way. Ask for a new room.',
+    wait: 'Waiting for someone in the room to let you in…', refused: 'Your request to join was declined.', removed: 'You were removed from the room.',
     connecting: 'Connecting…', blocked: n => `Could not connect directly to ${n}: one of the networks blocks P2P`,
     noCapture: 'Could not capture the screen', noSound: 'Sound stopped: change the screen or share again', discords: 'Sound paused: more than one Discord is open, close one',
     expandMine: 'Expand your screen', expand: n => `Expand ${n}'s screen`, full: 'Full screen', quality: 'Stream quality', original: 'Original', fps: 'Frames per second', unmute: 'Unmute', mute: 'Mute', volume: n => `${n}'s volume`,
@@ -203,8 +205,8 @@ const TEXT = {
     roomVersion: (room, mine) => room === mine ? 'Version ' + room : `Room version ${room}, yours is ${mine}`, tipRoomUpdate: 'Downloads the new version, restarts and comes back to this room',
     otherVersion: (room, mine) => `This room uses version ${room}, which does not work with yours (${mine}). Everyone needs the same one: update the app.`, shareAgain: 'App updated. Share your screen again',
     check: 'Check for updates', tipCheck: 'The app already checks by itself at start and every 30 minutes', checking: 'Checking…', latest: 'You have the latest version', checkFailed: 'Could not check. Look at your connection',
-    recent: 'Recent rooms', ownRoom: 'Your room', roomOf: n => n + "'s room", forget: 'Erase saved data', tipForget: 'Erases your name, preferences and recent rooms from this PC',
-    tipOwnRoom: 'Reopens your room with the same code', tipRoom: 'Asks to join again. The room creator has to be there',
+    recent: 'Recent rooms', ownRoom: 'Room you created', roomOf: n => n + "'s room", forget: 'Erase saved data', tipForget: 'Erases your name, preferences and recent rooms from this PC',
+    tipOwnRoom: 'Goes back to the room, or reopens it with the same code if it is empty', tipRoom: 'Asks to join again',
     pointer: 'Show my pointer', tipPointer: 'Applies when picking the screen. If the pointer vanishes in your game, untick and share again',
     noDiscord: 'Leave Discord sound out', tipDiscord: 'You still hear the call. Unticked, viewers hear all the sound of this PC',
     tipCreate: 'Opens a new room and makes a code for you to send', tipJoin: 'Asks to join the room of the pasted code', tipUpdate: 'Downloads the new version and reopens the app',
@@ -237,7 +239,7 @@ const unb64 = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g,
 const random = n => b64(crypto.getRandomValues(new Uint8Array(n)))
 const helper = location.hostname === 'localhost'   // opened by P2PScreenShare.exe
 
-let me, pair, pub, box, boxPub, code, hostId, secret, key, topic, myName, goodbye, stream = null, problem = '', focus = null, myTile = null, sound = null
+let me, pair, pub, box, boxPub, code, creatorId, secret, key, topic, myName, goodbye, stream = null, problem = '', focus = null, myTile = null, sound = null
 const relays = new Set()   // relays that are ready
 const seen = new Set()     // drops repeats (several relays / replay)
 const links = new Map()    // sid -> { pc, peer, out, tile }
@@ -246,18 +248,127 @@ const hiddenScreens = new Set()   // people whose screen I chose not to watch
 const notWatching = new Set()     // people who chose not to watch mine: nothing is sent to them
 const people = new Map()   // participant -> { name, live, at, key }
 
-// Approval: any approved person may accept or decline, and the host (room creator, whose id is in the code) carries it out.
-// Only the host's signature lets someone in, so a removed person can never admit anyone.
-// The key in the code only lets someone knock. Names, screens and everything else use the group key,
-// which the host hands, encrypted, to each approved person and replaces when someone leaves or is removed.
-const DOOR = new Set(['knock', 'beacon', 'grant', 'refused', 'bye', 'gone'])   // never carry names or who is in the room
-let group = null, groupRaw = '', hostKey = null, hostSince = 0, lastBeacon = 0, app = '', roomApp = ''
-const memberKeys = new Map()   // host only: approved person -> public key
-let approved = new Set(), version = 0, notice = ''
-const waiting = new Map()  // requests to join; the host shares them with approved people only
-const refused = new Set()
-const isHost = () => me === hostId
-const isIn = id => id === hostId || approved.has(id)
+// Nobody runs the room: everyone approved can do everything alone, without waiting for anyone else.
+// - Entries and removals are signed records. Every app adds up the records it receives, in any order, and reaches the same list.
+//   An entry counts if its signatures lead back to the creator, whose id is in the code. A removal always wins.
+//   Each removal also lists whom the removed person had let in until then, so they cannot let anyone else in afterwards.
+// - Each person encrypts what they send with their own key, handed to each approved person and replaced when someone leaves or is removed.
+// - The key in the code only lets someone knock.
+const DOOR = new Set(['knock', 'beacon', 'grant', 'key', 'refused', 'bye', 'gone'])   // never carry names
+const entries = new Map(), removals = new Map()   // signer>person -> signed record
+let members = new Map(), out = new Set()   // worked out from the records: person -> public key for private messages; removed people
+let digest = '', notice = '', conflict = false, app = '', roomApp = ''
+let myKey = null, myRaw = '', myTurn = 0   // what I encrypt with
+const theirKeys = new Map()                // person -> { key, n }
+const away = new Set()                     // approved people who left: they get no keys until they are back
+const waiting = new Map()                  // requests to join
+const beacons = new Map()                  // outside only: what each person inside showed me
+const started = Date.now(), sessions = new Map()
+const MAX_RECORDS = 100
+const isIn = id => members.has(id)
+const often = new Map()                    // at most one of each kind of answer per second, and one at the end
+function soon(what, run) {
+  const o = often.get(what)
+  if (o) { o.again = run; return }
+  const mine = { again: null }
+  often.set(what, mine)
+  setTimeout(() => { often.delete(what); if (mine.again) soon(what, mine.again) }, 1000)
+  run()
+}
+
+// ---------- entries and removals ----------
+const textOf = r => enc.encode(JSON.stringify(r.ok ? ['out', topic, r.id, r.ok, r.at] : ['in', topic, r.id, r.box, r.at]))
+async function sign(r) {
+  const sig = b64(new Uint8Array(await crypto.subtle.sign(ECDSA, pair.privateKey, textOf(r))))
+  return { ...r, key: b64(pub), sig, by: me }
+}
+const proven = new Map()   // records already checked -> signer
+async function check(r) {
+  if (typeof r?.id !== 'string' || !/^[\w-]{24}$/.test(r.id) || !Number.isSafeInteger(r.at)) return null
+  const clean = { id: r.id, at: r.at, key: String(r.key), sig: String(r.sig) }
+  if (Array.isArray(r.ok)) { if (r.ok.length > MAX_RECORDS || !r.ok.every(x => typeof x === 'string' && x.length === 24)) return null; clean.ok = r.ok }
+  else { clean.box = String(r.box); if (clean.box.length !== 87) return null }
+  const known = JSON.stringify(clean)
+  if (!proven.has(known)) {
+    try {
+      const raw = unb64(clean.key), k = await crypto.subtle.importKey('raw', raw, ECDSA, false, ['verify'])
+      if (!await crypto.subtle.verify(ECDSA, k, unb64(clean.sig), textOf(clean))) return null
+      if (proven.size > 1000) proven.clear()
+      proven.set(known, await idOf(raw))
+    } catch { return null }
+  }
+  clean.by = proven.get(known)
+  return clean
+}
+const pack = list => list.map(({ by, ...r }) => r)
+function put(r) {
+  const map = r.ok ? removals : entries, k = r.by + '>' + r.id, old = map.get(k)
+  if (old && (old.at > r.at || (old.at === r.at && old.sig >= r.sig))) return false
+  if (r.ok && r.by === r.id) return false
+  if (!old && map.size >= MAX_RECORDS * (r.ok ? 3 : 1)) return false
+  map.set(k, r)
+  return true
+}
+// Everyone reachable from the creator through entries; `allowed` may turn some entries down.
+function reach(allowed) {
+  const found = new Set([creatorId])
+  for (let grew = true; grew;) {
+    grew = false
+    for (const r of entries.values()) if (!found.has(r.id) && found.has(r.by) && allowed(r)) { found.add(r.id); grew = true }
+  }
+  return found
+}
+// The same records always give the same answer, whatever order they arrived in.
+function workOut() {
+  const rooted = reach(() => true), gone = new Map()
+  for (const r of removals.values()) if (rooted.has(r.by)) gone.set(r.id, [...gone.get(r.id) || [], new Set(r.ok)])
+  const trusted = reach(r => (gone.get(r.by) || []).every(ok => ok.has(r.id))), found = new Map()
+  for (const r of [...entries.values()].sort((a, b) => a.at - b.at)) if (trusted.has(r.by) && trusted.has(r.id) && !gone.has(r.id) && (gone.get(r.by) || []).every(ok => ok.has(r.id))) found.set(r.id, r.box)
+  return { found, gone: new Set(gone.keys()) }
+}
+function refresh() {
+  const before = members, wasIn = isIn(me), { found, gone } = workOut()
+  members = found; out = gone
+  digest = [...entries.values(), ...removals.values()].map(r => r.sig.slice(0, 12)).sort().join('')
+  for (const id of waiting.keys()) if (isIn(id) || out.has(id)) waiting.delete(id)
+  if (wasIn && !isIn(me)) return kickedOut(t('removed'))
+  if (!isIn(me)) return render()
+  let lost = false
+  for (const id of before.keys()) if (!isIn(id)) { lost = true; theirKeys.delete(id); away.delete(id); forget(id) }
+  if (lost) { newKey(); beacon() }         // whoever was removed cannot read anything from here on, nor let in people waiting outside
+  else if ([...found.keys()].some(id => !before.has(id))) shareKey()
+  remember()
+  render()
+}
+// The entries that lead from the creator to someone, and what an outsider needs to know about removals.
+function proof(id) {
+  const list = new Set()
+  const climb = id => {
+    for (const r of entries.values()) if (r.id === id && !list.has(r)) { list.add(r); if (r.by !== id) climb(r.by) }
+  }
+  climb(id)
+  const rooted = reach(() => true)
+  for (const r of removals.values()) if (rooted.has(r.id) && r.id !== id) { list.add(r); climb(r.by); climb(r.id) }
+  return pack([...list])
+}
+async function take(list, doorOnly) {      // returns true if something was new
+  if (!Array.isArray(list)) return false
+  let fresh = false
+  for (const x of list.slice(0, MAX_RECORDS * 4)) {
+    if (doorOnly && x?.ok) continue
+    const r = await check(x)
+    if (!r) { if (doorOnly) break; continue }
+    if (!doorOnly) { fresh = put(r) || fresh; continue }
+    // From outside the room, only what someone in the room signed (or the creator coming back).
+    if (r.by === r.id ? r.id === creatorId && !out.has(r.id) : isIn(r.by)) if (put(r)) { fresh = true; refresh() }
+  }
+  if (fresh && !doorOnly) refresh()
+  return fresh
+}
+// Small messages: relays refuse very large ones.
+function shareRecords(list = [...entries.values(), ...removals.values()], to) {
+  for (let i = 0; i < list.length; i += 40) send({ t: 'records', to, list: pack(list.slice(i, i + 40)) })
+}
 
 // ---------- encrypted (AES-256-GCM) and signed (ECDSA P-256) messages ----------
 // Each person's id is the hash of their public key, so holding the code is not enough to speak for someone else.
@@ -281,12 +392,13 @@ async function unwrap(theirKey, sealed) {
 }
 async function seal(msg) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
-  const door = DOOR.has(msg.t), text = enc.encode(JSON.stringify(door ? { ...msg, key: boxPub } : { ...msg, key: boxPub, name: myName, live: !!stream }))
+  const door = DOOR.has(msg.t), text = enc.encode(JSON.stringify(door ? { ...msg, s: started, key: boxPub } : { ...msg, key: boxPub, name: myName, live: !!stream }))
   const sig = new Uint8Array(await crypto.subtle.sign(ECDSA, pair.privateKey, join(iv, text)))
-  return join(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, door ? key : group, join(pub, sig, text))))
+  return join(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, door ? key : myKey, join(pub, sig, text))))
 }
 const post = sealed => { const packet = mqtt(0x30, str(topic), sealed); for (const ws of relays) if (ws.readyState === 1) ws.send(packet) }
-const send = async msg => { if (group || DOOR.has(msg.t)) post(await seal(msg)) }
+let outbox = Promise.resolve()             // in order: a key always goes out before what it opens
+const send = msg => outbox = outbox.then(async () => { if (myKey || DOOR.has(msg.t)) post(await seal(msg)) }).catch(() => {})
 const MAX_PEOPLE = 16, MAX_RATE = 40
 const rate = new Map()     // messages per person in the last 10 s
 let queue = Promise.resolve(), pending = 0
@@ -299,19 +411,20 @@ async function open(data) {
   const iv = data.slice(0, 12), id = iv.join()
   if (seen.has(id)) return
   const decrypt = async k => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, k, data.slice(12)))
-  let inside = !!group, plain = inside && await decrypt(group).catch(() => null)
-  if (!plain) { inside = false; plain = await decrypt(key) }
+  let owner = null, plain = null
+  for (const [who, k] of theirKeys) if ((plain = await decrypt(k.key).catch(() => null))) { owner = who; break }
+  if (!plain) plain = await decrypt(key)
   seen.add(id)
   if (seen.size > 20000) seen.delete(seen.values().next().value)
   const raw = plain.slice(0, 65), sig = plain.slice(65, 129), text = plain.slice(129), from = await idOf(raw)
-  if (from === me) return
+  if (from === me || (owner && owner !== from)) return
   const count = (rate.get(from) || 0) + 1
   rate.set(from, count)
-  if (count > MAX_RATE) return
+  if (count > (isIn(from) ? MAX_RATE * 5 : MAX_RATE)) return
   const theirs = await crypto.subtle.importKey('raw', raw, ECDSA, false, ['verify'])
   if (!await crypto.subtle.verify(ECDSA, theirs, sig, join(iv, text))) return
   const m = JSON.parse(dec.decode(text))
-  if (DOOR.has(m.t) === inside) return     // inside messages require the group key
+  if (DOOR.has(m.t) === !!owner) return    // inside messages require the sender's own key
   if (!m.to || m.to === me) await handle({ ...m, from })
 }
 
@@ -407,137 +520,208 @@ async function offer(peer) {
 }
 const nameOf = peer => people.get(peer)?.name || t('noName')
 function forget(peer) {
-  people.delete(peer); notWatching.delete(peer)
+  people.delete(peer)
+  notWatching.delete(peer)
   for (const [sid, l] of links) if (l.peer === peer) drop(sid)
   render()
 }
-async function setGroup(raw) {
-  group = await crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', false, ['encrypt', 'decrypt'])
-  groupRaw = raw
+// ---------- keys ----------
+const aes = raw => crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', false, ['encrypt', 'decrypt'])
+function newKey() {
+  myRaw = random(32); myTurn = Math.max(Date.now(), myTurn + 1)
+  const raw = myRaw
+  outbox = outbox.then(async () => { myKey = await aes(raw) }).catch(() => {})
+  shareKey()
 }
-// People inside send a sign of life; people outside knock, with their name encrypted for the host only.
-async function announce() {
-  if (isIn(me)) { send({ t: 'hello' }); if (isHost()) { beacon(); grantAll(); shareWaiting() } }
-  else if (!notice) send({ t: 'knock', p: PROTOCOL, who: hostKey ? await wrap(hostKey, myName) : undefined })
-}
-const beacon = () => send({ t: 'beacon', at: hostSince, p: PROTOCOL, app })
-async function grant(id) {
-  const secretPart = JSON.stringify({ group: groupRaw, ok: [...approved], v: ++version })
-  send({ t: 'grant', to: id, box: await wrap(memberKeys.get(id), secretPart) })
-}
-const grantAll = () => { for (const id of approved) grant(id) }
-async function granted(m) {
-  const g = JSON.parse(await unwrap(m.key, m.box))
-  if (!Array.isArray(g.ok) || !(g.v > version)) return
-  const before = isIn(me)
-  version = g.v
-  approved = new Set(g.ok.filter(id => typeof id === 'string').slice(0, MAX_PEOPLE - 1))
-  if (g.group !== groupRaw) await setGroup(String(g.group))
-  for (const id of [...people.keys()]) if (!isIn(id)) forget(id)
-  if (!before) {
-    notice = ''
-    send({ t: 'hello' }); setTimeout(() => send({ t: 'hello' }), 1500)   // the second one covers anyone who has not received the list yet
+// Each box opens for one person only, and nothing says whom it is for.
+const shareKey = () => outbox = outbox.then(async () => {
+  if (!isIn(me) || !myRaw) return
+  const to = [...members].filter(([id]) => id !== me && !away.has(id)), text = JSON.stringify([myRaw, myTurn])
+  const boxes = (await Promise.all(to.map(([, k]) => wrap(k, text).catch(() => null)))).filter(Boolean)
+  const mine = entriesTo(me)
+  if (boxes.length) post(await seal({ t: 'key', list: pack(mine), boxes }))
+}).catch(() => {})
+function entriesTo(id) {                   // signers first, so a bad list is dropped at its first record
+  const list = [], seenIds = new Set()
+  const climb = id => {
+    if (seenIds.has(id)) return
+    seenIds.add(id)
+    for (const r of entries.values()) if (r.id === id) { if (r.by !== id) climb(r.by); list.push(r) }
   }
-  render()
+  climb(id)
+  return list
 }
-const shareWaiting = () => { if (isHost()) send({ t: 'waiting', list: [...waiting].map(([id, p]) => ({ id, name: p.name })) }) }
+async function openBox(from, boxes) {
+  for (const b of Array.isArray(boxes) ? boxes.slice(0, MAX_RECORDS) : []) try { return await unwrap(from, b) } catch {}
+  return null
+}
+async function gotKey(m) {
+  await take(m.list, true)
+  if (!isIn(m.from)) return turnAway(m.from, (Array.isArray(m.list) ? m.list.slice(0, MAX_RECORDS) : []).map(r => r?.id))   // removed, or let in by someone removed
+  const last = sessions.get(m.from)
+  if (!Number.isSafeInteger(m.s) || m.s < last) return        // an old one, repeated by somebody
+  if (m.s > last) { theirKeys.delete(m.from); forget(m.from) }   // the program restarted: old connections are dead
+  sessions.set(m.from, m.s)
+  const back = away.delete(m.from), text = await openBox(m.key, m.boxes)
+  if (text) {
+    const [raw, n] = JSON.parse(text), old = theirKeys.get(m.from)
+    if (Number.isSafeInteger(n) && (!old || n > old.n)) theirKeys.set(m.from, { key: await aes(String(raw)), n })
+  }
+  // Newly seen, or does not know me yet: answer with mine, whoever they are.
+  if (back || !text || !people.has(m.from)) soon('key' + m.from, () => { shareKey(); hello() })
+}
+
+// ---------- joining ----------
+const hello = to => send({ t: 'hello', to, d: digest })
+// People inside send a sign of life; people outside knock, with their name encrypted for those who are inside.
+async function announce() {
+  if (isIn(me)) { shareKey(); return hello() }
+  if (notice || !me) return
+  const inside = [...beacons.keys()].filter(isIn).slice(0, MAX_PEOPLE)
+  send({ t: 'knock', p: PROTOCOL, who: await Promise.all(inside.map(id => wrap(members.get(id), myName))) })
+}
+const beacon = () => soon('beacon', () => send({ t: 'beacon', p: PROTOCOL, app, list: proof(me) }))
+async function sawBeacon(m) {
+  const list = []
+  for (const x of Array.isArray(m.list) ? m.list.slice(0, MAX_RECORDS * 4) : []) { const r = await check(x); if (!r) break; list.push(r) }
+  const old = m.from === creatorId && m.list === undefined     // 1.0.3 and older
+  if (!old && m.p === PROTOCOL && !list.length) return
+  beacons.set(m.from, { list, at: Date.now() })
+  listen()
+  if (!old && !isIn(m.from)) return render()
+  if ((m.p ?? 1) !== PROTOCOL) return kickedOut(t('otherVersion', version3(m.app) || '?', app || '?'))
+  roomApp = version3(m.app)
+  soon('knock', announce)
+}
+// Outside, the list is rebuilt from what the people inside show. If they contradict each other, nobody is trusted.
+function listen() {
+  entries.clear(); removals.clear()
+  for (const [id, b] of beacons) Date.now() - b.at > 35000 ? beacons.delete(id) : b.list.forEach(put)
+  refresh()
+  const before = conflict
+  conflict = beacons.size > 0 && ![...beacons.keys()].some(isIn)
+  if (before && !conflict) soon('knock', announce)
+}
+async function enterWith(list) {           // everything I knew is replaced by what I was given
+  entries.clear(); removals.clear(); beacons.clear(); conflict = false
+  for (const x of list) { const r = await check(x); if (r) put(r) }
+  members = new Map()
+  if (!workOut().found.has(me)) return refresh()
+  notice = ''; roomApp = app
+  newKey()
+  refresh()
+  hello()
+}
+let turnedAway = 0          // answers to strangers in the last 10 s, so a flood of requests cannot make us flood the room
+function turnAway(id, others = []) {
+  const why = [...removals.values()].filter(r => r.id === id || others.includes(r.id))
+  if (why.length && ++turnedAway <= 8) send({ t: 'refused', to: id, list: pack(why.flatMap(r => [...entriesTo(r.by), r])) })
+}
+async function wasRefused(m) {             // only from someone in the room, showing the signed removal
+  if (!isIn(m.from)) return
+  const list = (await Promise.all((Array.isArray(m.list) ? m.list.slice(0, 50) : []).map(check))).filter(Boolean)
+  if (list.some(r => r.ok && r.id === me)) return kickedOut()
+  if (isIn(me)) await take(m.list)         // whoever let me in had already been removed
+}
 function kickedOut(why = isIn(me) ? t('removed') : t('refused')) {
+  const wasIn = !!myRaw
   notice = why
   stop()
-  waiting.clear()
-  approved = new Set(); group = null; groupRaw = ''
+  waiting.clear(); entries.clear(); removals.clear(); theirKeys.clear(); away.clear(); beacons.clear()
+  members = new Map(); out = new Set(); myKey = null; myRaw = ''; conflict = false
   for (const id of [...people.keys()]) forget(id)
+  if (wasIn) remember()                    // this identity is no longer valid
   render()
 }
 async function knocked(m) {
-  if (approved.has(m.from)) return grant(m.from)             // already approved, but the answer got lost
-  if (refused.has(m.from)) return send({ t: 'refused', to: m.from })
-  if ((m.p ?? 1) !== PROTOCOL && m.p === undefined) return send({ t: 'refused', to: m.from })   // too old to understand why
-  if (!m.who || (m.p ?? 1) !== PROTOCOL) {                                              // does not have the host key to encrypt the name yet
-    if (Date.now() - lastBeacon > 500) { lastBeacon = Date.now(); beacon() }
-    return
+  if (isIn(m.from)) {                      // already approved, but the answer got lost
+    return soon('grant' + m.from, () => { send({ t: 'grant', to: m.from, list: proof2(m.from) }); away.delete(m.from); shareKey(); hello() })
   }
+  if (out.has(m.from)) return turnAway(m.from)
+  if (m.p !== PROTOCOL) return beacon()
+  const name = await openBox(m.key, m.who)
+  if (name === null) return beacon()       // does not know me yet, so could not tell me the name
   if (!waiting.has(m.from) && waiting.size >= 8) return
-  const isNew = !waiting.has(m.from)
-  waiting.set(m.from, { name: clean(await unwrap(m.key, m.who)), at: Date.now(), key: m.key })
-  if (isNew) shareWaiting()
+  waiting.set(m.from, { name: clean(name), at: Date.now(), key: m.key })
   render()
 }
+const proof2 = id => [...pack(entriesTo(id)), ...proof(me)]
 async function decide(id, allow) {
   const p = waiting.get(id)
+  if (!p || !isIn(me)) return
+  if (!allow) return remove(id)
+  if (people.size >= MAX_PEOPLE - 1 || entries.size >= MAX_RECORDS) { problem = t('tooMany'); return render() }
   waiting.delete(id)
-  if (!p) return
-  if (!isHost()) { send({ t: 'vote', to: hostId, id, allow }); return render() }
-  if (allow && approved.size >= MAX_PEOPLE - 1) for (const old of approved) if (!people.has(old)) { approved.delete(old); memberKeys.delete(old) }
-  if (allow && approved.size < MAX_PEOPLE - 1) { approved.add(id); memberKeys.set(id, p.key); grantAll() }
-  else { refused.add(id); send({ t: 'refused', to: id }) }
-  shareWaiting()
-  render()
+  const r = await sign({ id, box: p.key, at: Date.now() })
+  if (out.has(id) || !isIn(me)) return
+  put(r)
+  send({ t: 'grant', to: id, list: proof2(id) })
+  refresh()                                // hands them my key
+  shareRecords([r])
+  hello()
 }
+// Removing someone and declining a request are the same thing.
 async function remove(id) {
-  refused.add(id)
-  send({ t: 'refused', to: id })
-  await left(id)
-}
-async function left(id) {
-  approved.delete(id); memberKeys.delete(id)
-  forget(id)
-  await setGroup(random(32))               // whoever left or was removed cannot read anything from here on
-  grantAll()
+  if (!isIn(me) || id === me) return
+  const r = await sign({ id, ok: [...new Set([...entries.values()].filter(r => r.by === id && r.id !== id && isIn(r.id)).map(r => r.id))], at: Date.now() })
+  if (!isIn(me)) return
+  const chain = entriesTo(id)
+  put(r)
+  refresh()                                // changes my key first
+  shareRecords([...chain, r])
+  turnAway(id)
+  hello()
 }
 // Visible text only: no control characters or ones that reverse the writing direction.
 const clean = name => String(name ?? '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, 24) || t('noName')
+const version3 = v => /^\d{1,5}(\.\d{1,5}){2}$/.test(v) ? v : ''
 function prune() {
   for (const [id, p] of waiting) if (Date.now() - p.at > 35000) { waiting.delete(id); render() }
+  for (const [id, b] of beacons) if (Date.now() - b.at > 35000) { beacons.delete(id); if (!isIn(me)) listen() }
   for (const [peer, p] of people) if (Date.now() - p.at > 35000 && ![...links.values()].some(l => l.peer === peer && l.pc.connectionState === 'connected')) forget(peer)
 }
 async function handle(m) {
-  const fromHost = m.from === hostId
   if (m.t === 'bye') {
-    if (fromHost) waiting.clear()
-    if (waiting.delete(m.from)) shareWaiting()
-    return isHost() && approved.has(m.from) ? left(m.from) : forget(m.from)
+    if (sessions.has(m.from) && sessions.get(m.from) !== m.s) return   // an old one, repeated by somebody
+    waiting.delete(m.from)
+    if (!isIn(me)) { if (beacons.delete(m.from)) listen(); return render() }
+    forget(m.from)
+    if (isIn(m.from) && !away.has(m.from)) { away.add(m.from); theirKeys.delete(m.from); newKey(); hello() }
+    return
   }
   if (m.t === 'gone') {                    // may be just one relay: wait for a sign of life before removing
+    if (sessions.has(m.from) && sessions.get(m.from) !== m.s) return
     const p = people.get(m.from)
     waiting.delete(m.from); render()
+    if (!isIn(me) && beacons.delete(m.from)) listen()
     if (p) { p.at = 0; setTimeout(prune, 4000) }
     return
   }
-  if (m.t === 'knock') return isHost() && knocked(m)
-  if (m.t === 'beacon') {
-    const since = Number.isSafeInteger(m.at) ? m.at : 0
-    if (!fromHost || (hostKey && since <= hostSince)) return
-    hostKey = m.key; hostSince = since
-    roomApp = /^\d{1,5}(\.\d{1,5}){2}$/.test(m.app) ? m.app : ''
-    if ((m.p ?? 1) !== PROTOCOL) return kickedOut(t('otherVersion', roomApp || '?', app || '?'))
-    if (!isIn(me)) notice = ''
-    if (isIn(me) && since > version) kickedOut('')   // the host closed and reopened the room: ask again
-    if (!isIn(me)) announce()
+  if (!isIn(me)) {
+    if (notice) return
+    if (m.t === 'beacon') return sawBeacon(m)
+    if (m.t === 'grant' && m.to === me) return isIn(m.from) && Array.isArray(m.list) ? enterWith(m.list) : soon('knock', announce)
+    if (m.t === 'refused') return m.to === me && wasRefused(m)
     return
   }
-  if (m.t === 'grant') return fromHost && m.to === me && granted(m)
-  if (m.t === 'refused') return fromHost && m.to === me && kickedOut()
+  if (m.t === 'knock') return knocked(m)
+  if (m.t === 'key') return gotKey(m)
+  if (m.t === 'refused') return m.to === me && wasRefused(m)
+  if (DOOR.has(m.t) || !isIn(m.from)) return
 
-  if (!isIn(m.from) || !isIn(me)) return
   const isNew = !people.has(m.from)
   people.set(m.from, { name: clean(m.name), live: !!m.live, at: Date.now(), key: m.key })
-  if (isNew && fromHost) remember()
+  if (isNew) remember()
   render()
-  if (isNew && !m.to) send({ t: 'hello', to: m.from })   // newcomers get everyone's name right away
+  if (isNew && !m.to) hello(m.from)        // newcomers get everyone's name right away
   if (m.sid !== undefined && !/^[\w-]{16}$/.test(m.sid)) return
-  if (m.t === 'vote') return isHost() && typeof m.id === 'string' && decide(m.id, m.allow === true)
-  if (m.t === 'waiting') {
-    if (!fromHost || !Array.isArray(m.list)) return
-    waiting.clear()
-    for (const p of m.list.slice(0, 8)) if (typeof p?.id === 'string') waiting.set(p.id, { name: clean(p.name), at: Date.now() })
-    return render()
-  }
-  if (m.t === 'away') return forget(m.from)   // restarting to update: still approved, will be right back
+  if (m.t === 'records') return await take(m.list) && isIn(me) && soon('hello', hello)
+  if (m.t === 'hello' && typeof m.d === 'string' && m.d !== digest) soon('records', () => shareRecords())
+  if (m.t === 'away') return forget(m.from)   // restarting to update: will be right back
   const l = links.get(m.sid)
   const sdp = async type => ({ type, sdp: await unwrap(m.key, m.sdp) })
   if (m.t === 'hello') return offer(m.from)
-  if (m.t === 'live') return send({ t: 'hello', to: m.from })
+  if (m.t === 'live') return hello(m.from)
   if (m.t === 'watch') { notWatching.delete(m.from); return offer(m.from) }
   if (m.t === 'unwatch') {
     notWatching.add(m.from)
@@ -651,7 +835,7 @@ function render() {
       const again = button('watch', t('tipWatch', p.name), '', () => watch(id, true))
       again.textContent = t('watch'); li.append(again)
     }
-    if (isHost() && id !== me) li.append(button('remove', t('remove', p.name), 'close', () => remove(id)))
+    if (id !== me) li.append(button('remove', t('remove', p.name), 'close', () => remove(id)))
     return li
   })
   list('requests', [...waiting], ([id, p]) => {
@@ -672,7 +856,7 @@ function render() {
   $('grid').style.setProperty('--cols', innerWidth < innerHeight ? Math.max(1, Math.ceil(tiles.length / columns)) : columns)
   $('grid').style.setProperty('--small', Math.max(1, tiles.length - 1))
   for (const t of tiles) t.classList.toggle('big', t === big)
-  $('hint').textContent = notice || !inside ? notice || t('wait') : [...people].some(([id, p]) => p.live && hiddenScreens.has(id)) ? t('allHidden') : people.size ? t('quiet') : t('alone')
+  $('hint').textContent = notice || !inside ? notice || t(conflict ? 'conflict' : 'wait') : [...people].some(([id, p]) => p.live && hiddenScreens.has(id)) ? t('allHidden') : people.size ? t('quiet') : t('alone')
   $('share').textContent = stream ? t('stop') : t('share')
   $('share').title = stream ? t('tipStop') : t('tipShare')
   $('share').className = stream ? 'stop' : 'main'
@@ -785,19 +969,17 @@ $('start').onkeydown = e => {
 }
 async function enterRoom(name, pasted, back) {
   myName = prefs.name = name
-  // A new identity on every join. Only a room creator keeps theirs, to reopen the room with the same code,
-  // and someone restarting to update, to come back without asking again.
-  const own = back?.pair || prefs.rooms.find(r => r.code === pasted && r.host)?.host
-  const mine = own && (await claim(pasted.slice(22)) || !back?.host && !!back)      // false when another window already has this room open
-  pair = mine ? { privateKey: await crypto.subtle.importKey('jwk', own, ECDSA, true, ['sign']), publicKey: await crypto.subtle.importKey('jwk', { ...own, d: undefined, key_ops: ['verify'] }, ECDSA, true, ['verify']) }
-    : await crypto.subtle.generateKey(ECDSA, helper, ['sign', 'verify'])
+  // Whoever was approved keeps the same identity for that room, to come back to it, even if it is empty.
+  const saved = prefs.rooms.find(r => r.code === pasted), own = back || saved?.me || (saved?.host && { pair: saved.host })
+  const mine = own && (await reserve(await idOf(join([4], unb64(own.pair.x), unb64(own.pair.y)))) || !!back)   // false when another window is using it
+  const load = async (jwk, kind, use, pubUse) => ({ privateKey: await crypto.subtle.importKey('jwk', jwk, kind, true, use), publicKey: await crypto.subtle.importKey('jwk', { ...jwk, d: undefined, key_ops: pubUse }, kind, true, pubUse) })
+  pair = mine ? await load(own.pair, ECDSA, ['sign'], ['verify']) : await crypto.subtle.generateKey(ECDSA, helper, ['sign', 'verify'])
   pub = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))
-  box = back ? { privateKey: await crypto.subtle.importKey('jwk', back.box, ECDH, true, ['deriveKey']), publicKey: await crypto.subtle.importKey('jwk', { ...back.box, d: undefined, key_ops: [] }, ECDH, true, []) }
-    : await crypto.subtle.generateKey(ECDH, helper, ['deriveKey'])
+  box = mine && own.box ? await load(own.box, ECDH, ['deriveKey'], []) : await crypto.subtle.generateKey(ECDH, helper, ['deriveKey'])
   boxPub = b64(new Uint8Array(await crypto.subtle.exportKey('raw', box.publicKey)))
   me = await idOf(pub)
-  code = pasted || random(16) + me         // 128-bit secret (22 characters) + host id (24)
-  secret = code.slice(0, 22); hostId = code.slice(22)
+  code = pasted || random(16) + me         // 128-bit secret (22 characters) + creator id (24)
+  secret = code.slice(0, 22); creatorId = code.slice(22)
   $('start').hidden = true; $('room').hidden = false
   if (hosted) history.replaceState(null, '', '#' + code)
   if (back?.live) problem = t('shareAgain')
@@ -808,23 +990,17 @@ async function enterRoom(name, pasted, back) {
   key = await crypto.subtle.deriveKey(hkdf('mensagens'), base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
   topic = 'sala/' + [...new Uint8Array(await crypto.subtle.deriveBits(hkdf('topico'), base, 128))].map(b => b.toString(16).padStart(2, '0')).join('')
   if (helper && !app) await checkUpdate()
-  if (isHost()) {
-    hostSince = version = Date.now(); roomApp = app
-    if (back?.host) {                      // nobody has to be approved again
-      const h = back.host
-      hostSince = h.since; version = h.version + 1000
-      approved = new Set(h.members.map(([id]) => id)); for (const [id, k] of h.members) memberKeys.set(id, k)
-      for (const id of h.refused) refused.add(id)
-    }
-    await setGroup(back?.host?.group || random(32))
-    if (!mine) await claim(me)
-    remember((!back && own) || (helper && await crypto.subtle.exportKey('jwk', pair.privateKey)))
-  } else save()
+  if (helper) { const jwk = k => crypto.subtle.exportKey('jwk', k.privateKey); identity = { pair: await jwk(pair), box: await jwk(box) } }
+  if (!pasted && helper) await reserve(me)
+  const records = mine && own.records || []
+  if (me === creatorId) records.push(await sign({ id: me, box: boxPub, at: Date.now() }))
+  if (records.length) await enterWith(records)
+  save()
   goodbye = await seal({ t: 'bye' })       // made in advance: there is no time to encrypt while closing
   RELAYS.forEach(url => connect(url))
   setInterval(() => {
     announce()                             // recovers lost messages or connections by itself
-    prune(); rate.clear()
+    prune(); rate.clear(); turnedAway = 0
   }, 10000)
 }
 // ---------- saved preferences (P2PScreenShare.exe only; Windows encrypts the file for this user) ----------
@@ -835,14 +1011,18 @@ function save() {
   const body = JSON.stringify(prefs)
   saving = saving.then(() => fetch(location.pathname + 'preferences', { method: 'POST', body })).catch(() => {})
 }
-// Reserves a room for this window, so two windows never act as its creator at once.
-async function claim(id) {
+// Reserves an identity for this window, so two windows never use the same one at once.
+async function reserve(id) {
   if (!helper) return true
   return (await (await fetch(location.pathname + 'claim', { method: 'POST', body: id })).text()) === 'ok'
 }
-function remember(host) {
-  const old = prefs.rooms.find(r => r.code === code)
-  const room = { code, at: Date.now(), name: isHost() ? '' : people.get(hostId)?.name || old?.name || '', host: host || old?.host || undefined }
+let identity = null
+function remember() {
+  const old = prefs.rooms.find(r => r.code === code), own = me === creatorId || !!(old?.own || old?.host)
+  const first = people.get(creatorId)?.name || old?.name || [...people.values()][0]?.name || ''
+  const room = { code, at: Date.now(), name: first, own }
+  if (isIn(me) && identity) room.me = { ...identity, records: pack([...entries.values(), ...removals.values()]) }
+  else if (!isIn(me)) room.own = false
   prefs.rooms = [room, ...prefs.rooms.filter(r => r !== old)].slice(0, 5)
   save()
 }
@@ -850,12 +1030,12 @@ function showRooms() {
   $('recent').hidden = !prefs.rooms.length
   $('forget').hidden = !prefs.name && !prefs.rooms.length
   $('rooms').replaceChildren(...prefs.rooms.map(room => {
-    const b = button('', room.host ? t('tipOwnRoom') : t('tipRoom'), '', () => {
+    const b = button('', room.me || room.host ? t('tipOwnRoom') : t('tipRoom'), '', () => {
       const name = $('name').value.trim()
       name ? enterRoom(name, room.code) : complain($('name'), t('needName'))
     }), name = document.createElement('span'), when = document.createElement('small')
     b.type = 'button'; b.ariaLabel = null
-    name.textContent = room.host ? t('ownRoom') : t('roomOf', room.name || t('noName'))
+    name.textContent = room.own || room.host ? t('ownRoom') : t('roomOf', room.name || t('noName'))
     when.textContent = new Date(room.at).toLocaleString(lang === 'pt' ? 'pt-BR' : 'en', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
     b.append(name, when)
     return b
@@ -908,14 +1088,14 @@ async function checkUpdate() {
     const [current, next] = (await (await fetch(location.pathname + 'version')).text()).split('|')
     app = current
     $('version').textContent = t('version', current)
-    $('check').hidden = !!next
+    $('check').hidden = $('roomcheck').hidden = !!next
     $('update').hidden = $('roomupdate').hidden = !next
     $('news').textContent = $('roomnews').textContent = t('news', next)
   } catch {}
 }
 if (helper) { checkUpdate(); setInterval(checkUpdate, 3000) }
-$('check').onclick = async () => {
-  const b = $('check')
+$('check').onclick = $('roomcheck').onclick = async e => {
+  const b = e.currentTarget
   b.disabled = true; b.textContent = t('checking')
   const ok = await fetch(location.pathname + 'check', { method: 'POST' }).then(r => r.ok, () => false)
   await checkUpdate()
@@ -924,11 +1104,7 @@ $('check').onclick = async () => {
 }
 // What is needed to come back to the same room. It is erased as soon as the new version reads it.
 async function session() {
-  const jwk = k => crypto.subtle.exportKey('jwk', k.privateKey)
-  return {
-    code, at: Date.now(), live: !!stream, pair: await jwk(pair), box: await jwk(box),
-    host: isHost() ? { group: groupRaw, since: hostSince, version, members: [...memberKeys].filter(([id]) => approved.has(id)), refused: [...refused].slice(-100) } : undefined
-  }
+  return { code, at: Date.now(), live: !!stream, ...identity, records: isIn(me) ? pack([...entries.values(), ...removals.values()]) : [] }
 }
 async function upgrade() {
   const say = text => $('news').textContent = $('roomnews').textContent = text

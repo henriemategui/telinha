@@ -17,7 +17,7 @@
 1. Enter your name and click **Create room**.
 2. Click **Copy code** and send it to whoever is joining.
 3. They open the same program, paste the code, and you click **Allow**.
-4. Anyone already approved can accept or decline new people. The room creator has to be in the room.
+4. The room has no owner: everyone approved can accept, decline and remove people. Nobody depends on anybody: if the creator leaves or drops, nothing changes, and anyone approved can come straight back or reopen the empty room with the same code.
 5. Click **Share screen** and pick a monitor, window or tab.
 
 ## Features
@@ -34,7 +34,7 @@
 ## Security
 
 - Video and sound go directly between participants, encrypted by WebRTC.
-- The code only lets someone ask to join. Names, screens and connection data use a key that is handed only to approved people and replaced when someone is removed.
+- The code only lets someone ask to join. Names, screens and connection data use keys that are handed only to approved people and replaced when someone leaves or is removed. Someone removed only comes back if approved again.
 - Public MQTT relays (EMQX, HiveMQ, Mosquitto) help the participants find each other. They see IP addresses and encrypted data. STUN servers (Google, Cloudflare) also see IP addresses.
 - Approved participants can see each other's IP address. Names are not verified.
 - This is **not an anonymity tool**: it does not hide your IP address.
@@ -47,4 +47,4 @@
 
 ## Build and publish
 
-`build.cmd` builds the program with the compiler that ships with Windows. `publish.cmd 1.0.4` builds, signs and pushes a new version. The private signing key stays on the publisher's PC, outside the repository. If you fork this project, clear `PublicKey` and `Repository`, set `AppVersion` back to `0.0.0` in `P2PScreenShare.cs`, then run `publish.cmd 1.0.0 owner/repository`.
+`build.cmd` builds the program with the compiler that ships with Windows. `publish.cmd 1.0.5` builds, signs and pushes a new version. The private signing key stays on the publisher's PC, outside the repository. If you fork this project, clear `PublicKey` and `Repository`, set `AppVersion` back to `0.0.0` in `P2PScreenShare.cs`, then run `publish.cmd 1.0.0 owner/repository`.
