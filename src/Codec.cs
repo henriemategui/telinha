@@ -64,11 +64,12 @@ sealed unsafe class Encoder : IDisposable {
     lock (stamps) stamps.Enqueue(stamp); need--; int hr = C.Call(mft, 24, IntPtr.Zero, s, IntPtr.Zero); Marshal.Release(s); Marshal.Release(b); C.Ok(hr, "encoder ProcessInput");
   }
   void Pump() {
+    var o = stackalloc long[4];   // once, outside the loop: this memory only comes back when the method ends
     try { while (!stop) {
       IntPtr ev; int type; if (C.Call(events, 3, IntPtr.Zero, (IntPtr)(&ev)) < 0) return; C.Call(ev, 33, (IntPtr)(&type)); Marshal.Release(ev);
       if (type == 601) lock (gate) need++;
       if (type == 602) {
-        var o = stackalloc long[4]; o[0] = o[1] = o[2] = o[3] = 0; uint status; int hr = C.Call(mft, 25, IntPtr.Zero, C.N(1), (IntPtr)o, (IntPtr)(&status)); if (o[3] != 0) Marshal.Release((IntPtr)o[3]);
+        o[0] = o[1] = o[2] = o[3] = 0; uint status; int hr = C.Call(mft, 25, IntPtr.Zero, C.N(1), (IntPtr)o, (IntPtr)(&status)); if (o[3] != 0) Marshal.Release((IntPtr)o[3]);
         if (hr < 0) { if (hr == unchecked((int)0xC00D6D61)) { IntPtr t; if (C.Call(mft, 14, IntPtr.Zero, IntPtr.Zero, (IntPtr)(&t)) >= 0) { C.Call(mft, 16, IntPtr.Zero, t, IntPtr.Zero); Marshal.Release(t); } } continue; }
         var data = Mf.Bytes((IntPtr)o[1]); Marshal.Release((IntPtr)o[1]); long stamp; lock (stamps) stamp = stamps.Count > 0 ? stamps.Dequeue() : Clock.Now;
         bool key, sps; Scan(data, out key, out sps); if (key && !sps) { if (header == null) header = ReadHeader(); var j = new byte[header.Length + data.Length]; header.CopyTo(j, 0); data.CopyTo(j, header.Length); data = j; }

@@ -3,7 +3,7 @@
 <p align="center"><b>Share your screen with friends, straight from one PC to another (P2P).</b><br>Up to 60 FPS, with game sound, no account and no install.</p>
 <p align="center"><a href="README.md">Português</a> · English</p>
 
-### [⬇ Download for Windows (Telinha-2.1.0.exe)](dist/Telinha-2.1.0.exe?raw=true)
+### [⬇ Download for Windows (Telinha-2.2.0.exe)](dist/Telinha-2.2.0.exe?raw=true)
 
 Free · a single file under 1 MB · [got a virus warning?](#virus-warning)
 
@@ -46,7 +46,7 @@ Everyone needs Telinha: whoever shares and whoever watches.
 
 **1. Open the program**
 
-[Download the file](dist/Telinha-2.1.0.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
+[Download the file](dist/Telinha-2.2.0.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
 
 **2. Get into the same room**
 
@@ -86,10 +86,11 @@ Still stuck? [Open an issue](https://github.com/henriemategui/telinha/issues) sa
 - **Quality:** the sharer picks 720p, 1080p or original size, at 30 or 60 FPS, even while streaming.
 - **Sound:** leaves the Discord desktop app out by default, and you can include it. Telinha's own sounds are never sent.
 - **Your own screen:** shows up in the room while you share. You can hide it with the **…** button.
+- **Audio only:** under **Share**, pick **PC audio only**. Friends hear your PC and see just a drawing, never your screen. It uses far less internet.
+- **Volume:** each screen has its own. Turning one down or muting it leaves the others alone.
 - **Camera:** shows next to the screens, at up to 720p. If the PC has more than one, pick it with the **…** button. It carries no sound: to talk, use your usual call. Only people on version 2.1 or newer see it.
 - **Out of screenshots:** while you share a whole monitor, Telinha's window stays out of the stream and of screenshots taken on your PC. To make it show, untick **Hide Telinha from screenshots** under the **…** button. This does not stop others from taking screenshots of what they receive.
 - **Floating window:** watch a screen in a small window above your game or another program, without taking focus from it. Drag it to move, pull the edges to resize and double-click to return to the room. It does not show over games in exclusive full screen: use borderless window mode for those.
-- **Volume:** each viewer sets the volume of each screen for themselves.
 - **Stop watching:** a screen you stop watching is no longer sent to you.
 - **Sound alerts:** short sounds when someone asks to join, joins, leaves, or starts or stops a screen or camera, and when you do the same. You can turn them off.
 - **Language:** Portuguese or English. It follows Windows, and you can change it on the start screen or with the **…** button, without leaving the room.
