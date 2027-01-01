@@ -1,0 +1,273 @@
+﻿// P2PScreenShare.exe: abre a sala numa janela e entrega a ela o som do PC, menos o do Discord.
+// Compilar: compilar.cmd (usa o compilador que já vem no Windows)
+using System; using System.Collections.Generic; using System.Diagnostics; using System.IO; using System.Reflection;
+using System.Text; using Microsoft.Win32; using System.Windows.Forms;
+using System.Net; using System.Net.WebSockets;
+using System.Runtime.InteropServices; using System.Threading;
+
+// Só carrega DLLs do Windows, nunca uma plantada na pasta do .exe.
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
+[ComImport, Guid("94ea2b94-e9cc-49e0-c0ff-ee64ca8f5b90"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IAgileObject { }
+[ComImport, Guid("72A22D78-CDE4-431D-B8CC-843A71199B6D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IActivateOp { void GetActivateResult(out int hr, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+[ComImport, Guid("41D949AB-9862-444A-80F6-C261334DA5EB"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IActivateHandler { void ActivateCompleted(IActivateOp op); }
+[ComImport, Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IAudioClient {
+  void Initialize(int mode, uint flags, long buffer, long period, IntPtr format, IntPtr session);
+  void GetBufferSize(out uint n); void GetStreamLatency(out long n); void GetCurrentPadding(out uint n);
+  void IsFormatSupported(int mode, IntPtr f, out IntPtr closest); void GetMixFormat(out IntPtr f);
+  void GetDevicePeriod(out long a, out long b); void Start(); void Stop(); void Reset(); void SetEventHandle(IntPtr h);
+  void GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object o);
+}
+[ComImport, Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface ICapture {
+  void GetBuffer(out IntPtr data, out uint frames, out uint flags, out long pos, out long qpc);
+  void ReleaseBuffer(uint frames); void GetNextPacketSize(out uint frames);
+}
+public class Handler : IActivateHandler, IAgileObject {
+  public ManualResetEvent Done = new ManualResetEvent(false); public int Hr; public object Client;
+  public void ActivateCompleted(IActivateOp op) { try { op.GetActivateResult(out Hr, out Client); } catch (Exception e) { Hr = e.HResult; } Done.Set(); }
+}
+
+static class Sala {
+  // Preenchidos pelo publicar.cmd
+  const string Versao = "1.0.0";
+  const string Repositorio = "henriemategui/p2p-screen-share";      // dono/nome no GitHub; vazio = não procura atualização
+  const string ChavePublica = "<RSAKeyValue><Modulus>xEfjmEVO7x/KMmOGCtujA+r9FiF2xG+1Q95I3JPs8ztWv8+st3f+1pRKYBm5pZoNL8mxYCeUXrAWW7lc3/DinYyCH3MiMjvX2vekp46JRsYIoXKGGw78+TzrgzQ6qjbyUmCBWg81ailzn4fQK5pcGHYq1vxdO5RTrk3KTDmjIhs4ZBCtzAwPTF4I07t00CuSts2OSXHicmIaHECfCpcIa7HOajY/DRP5Zg58QO8+my8iWQXBHxziIRWpc+zTYSlnncp9b2IvjF3sBOEtkFTbqxYdUxljXq44BtbS0IMMSe70PIK4L+kE28b/SiVjlQhenBm7RAPaffnXpOEP7rka1sQxqijiCYZ+vCr4T2zvBA4iPgBP3BnADqhdso1GzloyCuVO5josmnmjRMVD3bbjde31eKT4Ez6/jlwINfRMeBZNIK9Yrxf525lO7sP1wC+1iVmBkL0rLoCGQCIQLY7rWBDgxhT1GY2yhqXUIbKywKP7cMPLW5h8t3Syh5A+fdoJ</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>";     // só aceita versões assinadas pela chave privada correspondente
+  static readonly string Fonte = Repositorio == "" ? "" : "https://raw.githubusercontent.com/" + Repositorio + "/main/dist/";
+
+  [DllImport("Mmdevapi.dll", ExactSpelling = true, CharSet = CharSet.Unicode, PreserveSig = false)]
+  static extern void ActivateAudioInterfaceAsync(string path, ref Guid iid, IntPtr prm, IActivateHandler h, out IActivateOp op);
+  [DllImport("kernel32.dll")] static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint pid);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32FirstW(IntPtr h, ref Entry e);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32NextW(IntPtr h, ref Entry e);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+  struct Entry { public int size, usage, pid; public IntPtr heap; public int module, threads, parent, pri, flags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string exe; }
+
+  static readonly HashSet<string> nomes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Discord.exe", "DiscordPTB.exe", "DiscordCanary.exe", "Vesktop.exe" };
+  static string origem, caminho, politica; static byte[] pagina;
+
+  // Processo principal do Discord: 0 = fechado, -1 = mais de um aberto (o Windows só exclui um).
+  static int Alvo() {
+    var pais = new Dictionary<int, int>();
+    var e = new Entry(); e.size = Marshal.SizeOf(typeof(Entry));
+    IntPtr h = CreateToolhelp32Snapshot(2, 0);
+    if (h == new IntPtr(-1)) return -1;
+    try { if (Process32FirstW(h, ref e)) do { if (nomes.Contains(e.exe)) pais[e.pid] = e.parent; } while (Process32NextW(h, ref e)); }
+    finally { CloseHandle(h); }
+    int raiz = 0;
+    foreach (var p in pais) if (!pais.ContainsKey(p.Value)) { if (raiz != 0) return -1; raiz = p.Key; }
+    return raiz;
+  }
+
+  static IAudioClient Abrir(int pid) {
+    IntPtr blob = Marshal.AllocHGlobal(12), prop = Marshal.AllocHGlobal(24), fmt = Marshal.AllocHGlobal(18);
+    try {
+      Marshal.WriteInt32(blob, 0, 1); Marshal.WriteInt32(blob, 4, pid); Marshal.WriteInt32(blob, 8, 1); // 1 = tudo, MENOS este processo e filhos
+      for (int i = 0; i < 24; i++) Marshal.WriteByte(prop, i, 0);
+      Marshal.WriteInt16(prop, 0, 65); Marshal.WriteInt32(prop, 8, 12); Marshal.WriteIntPtr(prop, 8 + IntPtr.Size, blob);
+      var iid = typeof(IAudioClient).GUID; var hd = new Handler(); IActivateOp op;
+      ActivateAudioInterfaceAsync("VAD\\Process_Loopback", ref iid, prop, hd, out op);
+      if (!hd.Done.WaitOne(5000)) throw new Exception("o Windows não respondeu");
+      GC.KeepAlive(op); Marshal.ThrowExceptionForHR(hd.Hr);
+      short[] w = { 1, 2, unchecked((short)48000), 0, unchecked((short)192000), 192000 >> 16, 4, 16, 0 }; // PCM estéreo 48 kHz 16 bits
+      Marshal.Copy(w, 0, fmt, 9);
+      var c = (IAudioClient)hd.Client;
+      c.Initialize(0, 0x80060000, 2000000, 0, fmt, IntPtr.Zero);
+      return c;
+    } finally { Marshal.FreeHGlobal(blob); Marshal.FreeHGlobal(prop); Marshal.FreeHGlobal(fmt); }
+  }
+
+  static void Aviso(WebSocket ws, string texto) {
+    ws.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(texto)), WebSocketMessageType.Text, true, CancellationToken.None).Wait();
+  }
+  static void Transmitir(WebSocket ws) {
+    bool avisou = false;
+    var fim = ws.ReceiveAsync(new ArraySegment<byte>(new byte[16]), CancellationToken.None);
+    while (ws.State == WebSocketState.Open && !fim.IsCompleted) {
+      int alvo = Alvo();
+      if (alvo < 0) { if (!avisou) Aviso(ws, "discords"); avisou = true; fim.Wait0(2000); continue; }
+      if (avisou) Aviso(ws, ""); avisou = false;
+      int proprio = Process.GetCurrentProcess().Id;
+      var c = Abrir(alvo > 0 ? alvo : proprio);
+      var ev = new AutoResetEvent(false);
+      try {
+        c.SetEventHandle(ev.SafeWaitHandle.DangerousGetHandle());
+        object o; var iid = typeof(ICapture).GUID; c.GetService(ref iid, out o); var cap = (ICapture)o;
+        c.Start(); int visto = Environment.TickCount;
+        while (!fim.IsCompleted) {
+          if (Environment.TickCount - visto > 500) { visto = Environment.TickCount; if (Alvo() != alvo) break; } // Discord abriu ou fechou
+          ev.WaitOne(100); uint n; cap.GetNextPacketSize(out n);
+          while (n > 0) {
+            IntPtr d; uint f; long a, b; cap.GetBuffer(out d, out n, out f, out a, out b);
+            var buf = new byte[n * 4]; if ((f & 2) == 0) Marshal.Copy(d, buf, 0, buf.Length);
+            cap.ReleaseBuffer(n);
+            ws.SendAsync(new ArraySegment<byte>(buf), WebSocketMessageType.Binary, true, CancellationToken.None).Wait();
+            cap.GetNextPacketSize(out n);
+          }
+        }
+        c.Stop();
+      } finally { Marshal.FinalReleaseComObject(c); ev.Dispose(); }
+    }
+  }
+  static void Wait0(this System.Threading.Tasks.Task t, int ms) { try { t.Wait(ms); } catch { } }
+
+  static void Atender(HttpListenerContext x) {
+    try {
+      string rota = x.Request.Url.AbsolutePath;
+      if (rota == caminho + "som" && x.Request.IsWebSocketRequest && x.Request.Headers["Origin"] == origem) { // nenhum outro site pode ouvir
+        using (var ws = x.AcceptWebSocketAsync(null).Result.WebSocket) Transmitir(ws);
+        return;
+      }
+      if (rota == caminho + "versao" && x.Request.HttpMethod == "GET") { Texto(x, 200, Versao + "|" + novaVersao); return; }
+      if (rota == caminho + "atualizar" && x.Request.HttpMethod == "POST" && x.Request.Headers["Origin"] == origem) {
+        try { Atualizar(); } catch (InvalidDataException) { Texto(x, 500, "mismatch"); return; } catch (Exception) { Texto(x, 500, "failed"); return; }
+        Texto(x, 200, "ok"); Thread.Sleep(300);
+        TerminateJobObject(job, 0); return;       // fecha a janela; o Main limpa tudo e abre a versão nova
+      }
+      if (rota == caminho && x.Request.HttpMethod == "GET") {
+        x.Response.ContentType = "text/html; charset=utf-8"; x.Response.Headers["Cache-Control"] = "no-store";
+        x.Response.Headers["Content-Security-Policy"] = politica;
+        x.Response.Headers["X-Frame-Options"] = "DENY"; x.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        x.Response.Headers["Cross-Origin-Resource-Policy"] = "same-origin"; x.Response.Headers["Cross-Origin-Opener-Policy"] = "same-origin";
+        x.Response.OutputStream.Write(pagina, 0, pagina.Length);
+      } else x.Response.StatusCode = 404;
+      x.Response.Close();
+    } catch (Exception) { try { x.Response.Abort(); } catch { } }
+  }
+
+  // Autoriza só o script e o estilo exatos que estão dentro do .exe; qualquer outro código é bloqueado.
+  static string Hash(string html, string tag) {
+    int a = html.IndexOf("<" + tag + ">") + tag.Length + 2, b = html.IndexOf("</" + tag + ">", a);
+    using (var sha = System.Security.Cryptography.SHA256.Create())
+      return "'sha256-" + Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(html.Substring(a, b - a)))) + "'";
+  }
+  // ---------- atualização ----------
+  static volatile string novaVersao = ""; static string novoHash; static bool reiniciar; static IntPtr job;
+  static readonly object trancaAtualizar = new object();
+
+  static byte[] Baixar(string arquivo, int limite) {
+    ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+    var q = (HttpWebRequest)WebRequest.Create(Fonte + arquivo); q.AllowAutoRedirect = false; q.Timeout = q.ReadWriteTimeout = 15000; q.UserAgent = "P2PScreenShare";
+    using (var resp = (HttpWebResponse)q.GetResponse()) using (var de = resp.GetResponseStream()) using (var para = new MemoryStream()) {
+      if (resp.StatusCode != HttpStatusCode.OK) throw new Exception("resposta inesperada do GitHub");
+      var b = new byte[65536]; int n;
+      while ((n = de.Read(b, 0, b.Length)) > 0) { para.Write(b, 0, n); if (para.Length > limite) throw new Exception("arquivo grande demais"); }
+      return para.ToArray();
+    }
+  }
+  // atualizacao.txt: versão, SHA-256 do .exe e assinatura das duas coisas, uma por linha.
+  static void Procurar() {
+    var l = Encoding.ASCII.GetString(Baixar("atualizacao.txt", 4096)).Replace("\r", "").Split('\n');
+    if (l.Length < 3 || !System.Text.RegularExpressions.Regex.IsMatch(l[0], @"^\d{1,5}\.\d{1,5}\.\d{1,5}\z") || !System.Text.RegularExpressions.Regex.IsMatch(l[1], @"^[0-9a-f]{64}\z")) return;
+    using (var rsa = new System.Security.Cryptography.RSACng()) {
+      rsa.FromXmlString(ChavePublica);
+      if (!rsa.VerifyData(Encoding.ASCII.GetBytes("P2PScreenShare|" + l[0] + "|" + l[1]), Convert.FromBase64String(l[2]),
+        System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pss)) return;
+    }
+    if (new Version(l[0]) <= new Version(Versao)) return;    // nunca volta para uma versão antiga
+    lock (trancaAtualizar) { novoHash = l[1]; novaVersao = l[0]; }
+  }
+  static void Atualizar() {
+    lock (trancaAtualizar) {
+      if (reiniciar || novaVersao == "") return;
+      var bytes = Baixar("P2PScreenShare.exe", 50000000);
+      using (var sha = System.Security.Cryptography.SHA256.Create())
+        if (BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLower() != novoHash) throw new InvalidDataException();
+      string eu = Assembly.GetExecutingAssembly().Location, novo = eu + ".novo", velho = eu + ".velho";
+      File.Delete(velho); File.WriteAllBytes(novo, bytes);
+      try { File.Move(eu, velho); } catch { File.Delete(novo); throw; }   // o Windows deixa renomear um programa aberto
+      try { File.Move(novo, eu); } catch { File.Move(velho, eu); File.Delete(novo); throw; }
+      reiniciar = true;
+    }
+  }
+  static void Texto(HttpListenerContext x, int codigo, string texto) {
+    var b = Encoding.UTF8.GetBytes(texto);
+    x.Response.StatusCode = codigo; x.Response.ContentType = "text/plain; charset=utf-8"; x.Response.Headers["Cache-Control"] = "no-store";
+    x.Response.Headers["X-Content-Type-Options"] = "nosniff"; x.Response.Close(b, true);
+  }
+
+  static HttpListener Servir() {
+    var html = Encoding.UTF8.GetString(pagina).Replace("\r\n", "\n");
+    politica = "script-src " + Hash(html, "script") + "; style-src " + Hash(html, "style") + "; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'";
+    // Endereço secreto a cada abertura: outro programa ou usuário do PC não acha a página nem o som.
+    var segredo = new byte[16]; using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create()) rng.GetBytes(segredo);
+    caminho = "/" + BitConverter.ToString(segredo).Replace("-", "").ToLower() + "/";
+    var sorte = new Random();
+    for (int i = 0; ; i++) {
+      var l = new HttpListener(); origem = "http://localhost:" + sorte.Next(20000, 60000); l.Prefixes.Add(origem + "/"); // só este PC acessa
+      try { l.Start(); } catch (HttpListenerException) { if (i > 50) throw; continue; }
+      var t = new Thread(delegate() { while (true) { var x = l.GetContext(); var a = new Thread(delegate() { Atender(x); }); a.IsBackground = true; a.Start(); } });
+      t.IsBackground = true; t.Start(); return l;
+    }
+  }
+
+  // ---------- janela, processos e limpeza ----------
+  [DllImport("kernel32.dll")] static extern IntPtr CreateJobObject(IntPtr a, string n);
+  [DllImport("kernel32.dll")] static extern bool SetInformationJobObject(IntPtr job, int tipo, IntPtr info, int tam);
+  [DllImport("kernel32.dll")] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr proc);
+  [DllImport("kernel32.dll")] static extern bool TerminateJobObject(IntPtr job, uint codigo);
+
+  static bool Portugues { get { return System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "pt"; } }
+  static string Navegador() {
+    foreach (var app in new[] { @"Microsoft\Edge\Application\msedge.exe", @"Google\Chrome\Application\chrome.exe" })
+      foreach (var v in new[] { "ProgramFiles(x86)", "ProgramW6432", "LocalAppData" }) {
+        var raiz = Environment.GetEnvironmentVariable(v);
+        if (raiz != null && File.Exists(Path.Combine(raiz, app))) return Path.Combine(raiz, app);
+      }
+    throw new Exception(Portugues ? "Não encontrei o Edge nem o Chrome neste PC." : "Could not find Edge or Chrome on this PC.");
+  }
+  // A trava impede apagar a pasta de outra sala aberta.
+  static bool Apagar(string pasta) {
+    try {
+      if (Directory.Exists(pasta)) { File.Delete(Path.Combine(pasta, "trava")); Directory.Delete(pasta, true); }
+      foreach (var nav in new[] { @"Microsoft\Edge", @"Google\Chrome" }) // só o perfil temporário, que tem o nome da pasta
+        Registry.CurrentUser.DeleteSubKeyTree(@"Software\" + nav + @"\PreferenceMACs\" + Path.GetFileName(pasta), false);
+      // O Edge também guarda um valor cujo nome é o MD5 do caminho deste perfil.
+      using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Edge\PrefsEnclave", true)) if (k != null)
+        using (var md5 = System.Security.Cryptography.MD5.Create()) {
+          var nome = md5.ComputeHash(Encoding.UTF8.GetBytes(Path.Combine(pasta, Path.GetFileName(pasta), "Secure Preferences")));
+          k.DeleteValue("ev_" + BitConverter.ToString(nome).Replace("-", "").ToLower(), false);
+        }
+      return true;
+    } catch { return false; }
+  }
+
+  [STAThread] static void Main() {
+    string pasta = null, eu = Assembly.GetExecutingAssembly().Location; FileStream trava = null;
+    try {
+      foreach (var velha in Directory.GetDirectories(Path.GetTempPath(), "P2PScreenShare-*"))
+        if (System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(velha), "^P2PScreenShare-[0-9a-f]{32}$")) Apagar(velha); // sobras de queda de energia
+      using (var r = Assembly.GetExecutingAssembly().GetManifestResourceStream("index.html")) { pagina = new byte[r.Length]; r.Read(pagina, 0, pagina.Length); }
+      var fundo = new Thread(delegate() {
+        for (int i = 0; i < 50 && File.Exists(eu + ".velho"); i++) { try { File.Delete(eu + ".velho"); } catch { Thread.Sleep(200); } } // a versão anterior ainda pode estar fechando
+        while (Fonte != "") { try { Procurar(); } catch { } Thread.Sleep(30 * 60 * 1000); }
+      });
+      fundo.IsBackground = true; fundo.Start();
+      var exe = Navegador();
+      Servir();
+      pasta = Path.Combine(Path.GetTempPath(), "P2PScreenShare-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(pasta);
+      trava = new FileStream(Path.Combine(pasta, "trava"), FileMode.Create, FileAccess.Write, FileShare.None);
+      // Se este programa fechar de qualquer jeito, o Windows fecha a janela junto.
+      job = CreateJobObject(IntPtr.Zero, null);
+      var info = Marshal.AllocHGlobal(144); for (int i = 0; i < 144; i++) Marshal.WriteByte(info, i, 0);
+      Marshal.WriteInt32(info, 16, 0x2000); SetInformationJobObject(job, 9, info, 144); Marshal.FreeHGlobal(info);
+      var p = Process.Start(new ProcessStartInfo(exe, "--app=" + origem + caminho + " --user-data-dir=\"" + pasta + "\" --profile-directory=" + Path.GetFileName(pasta) + " --window-size=1100,750 --no-first-run --no-default-browser-check"
+        + " --disable-sync --disable-extensions --disable-background-mode --disable-background-networking --disable-component-update --do-not-de-elevate"
+        + " --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows" // minimizada continua transmitindo
+        + " --disable-features=Translate --autoplay-policy=no-user-gesture-required") { UseShellExecute = false, WorkingDirectory = Environment.SystemDirectory });
+      AssignProcessToJobObject(job, p.Handle);
+      p.WaitForExit();
+    } catch (Exception e) { MessageBox.Show(e.GetBaseException().Message, "P2P Screen Share", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+    finally {
+      if (job != IntPtr.Zero) TerminateJobObject(job, 0);
+      if (trava != null) trava.Dispose();
+      for (int i = 0; pasta != null && i < 50 && !Apagar(pasta); i++) Thread.Sleep(200);
+    }
+    if (reiniciar) Process.Start(new ProcessStartInfo(eu) { UseShellExecute = false });
+  }
+}

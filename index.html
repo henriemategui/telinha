@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src blob:; base-uri 'none'; form-action 'none'; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081 'self'">
+<meta name="theme-color" content="#f3eadb">
+<title>P2P Screen Share</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a04b2b' stroke-width='2'%3E%3Crect x='2' y='4' width='20' height='13' rx='2'/%3E%3Cpath d='M8 21h8M12 17v4'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f3eadb; --sheet: #fcf7ed; --ink: #3b2f26; --soft: #6f6053; --line: #d8c7af;
+    --clay: #a04b2b; --clay-deep: #8a3e22; --moss: #e0e4c6; --moss-ink: #434c22; --honey: #f7e2b8;
+    --shadow: 0 1px 2px #6b4a2b1f, 0 6px 20px #6b4a2b1f;
+  }
+  * { box-sizing: border-box }
+  [hidden] { display: none !important }
+  body {
+    margin: 0; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; color: var(--ink); user-select: none;
+    font: 17px/1.45 "Sitka Text", Constantia, Georgia, serif;
+    /* grão de papel */
+    background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .29 0 0 0 0 .17 0 0 0 .22 -.06'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  button, input { font: inherit; color: inherit; border-radius: 12px; border: 1px solid var(--line) }
+  button { padding: 9px 20px; background: var(--sheet); cursor: pointer; transition: background .15s }
+  button:hover { background: #fff }
+  input { width: 100%; padding: 10px 14px; background: #fffdf8; user-select: text }
+  input::placeholder { color: #7d6e60; opacity: 1 }
+  :focus-visible { outline: 2px solid var(--clay); outline-offset: 2px }
+  .main { background: var(--clay); border-color: var(--clay); color: #fffaf2 }
+  .main:hover { background: var(--clay-deep) }
+  .stop { background: var(--ink); border-color: var(--ink); color: #fffaf2 }
+  .stop:hover { background: #55443a }
+  svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block }
+
+  #start { margin: auto; width: min(420px, calc(100% - 32px)); display: grid; gap: 14px; padding: 32px 32px 20px; background: var(--sheet); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow) }
+  #start h1 { margin: 0 0 6px; font: 400 34px/1.15 "Sitka Display", Constantia, Georgia, serif }
+  #start label { display: grid; gap: 6px; color: var(--soft) }
+  #start label input { color: var(--ink) }
+  #or { text-align: center; color: var(--soft); font-style: italic }
+  #row { display: flex; gap: 8px }
+  #update { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border: 1px solid #c3ca9c; border-radius: 14px; background: var(--moss); color: var(--moss-ink) }
+  #news { flex: 1 }
+  #foot { display: flex; justify-content: space-between; align-items: center; min-height: 30px; color: var(--soft) }
+  #foot small { font-size: 14px }
+  #lang { margin-left: auto; padding: 2px 10px; border: 0; background: none; font-size: 14px; text-decoration: underline; text-underline-offset: 3px }
+  #error { margin: 0; min-height: 25px; color: #96291c }
+
+  #room { flex: 1; min-height: 0; display: flex; flex-direction: column }
+  #people { list-style: none; margin: 0; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 8px; max-height: 110px; overflow: auto }
+  #people li { display: flex; align-items: center; gap: 8px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--sheet) }
+  #people li.live { background: var(--moss); border-color: #c3ca9c; color: var(--moss-ink) }
+  #people svg { width: 16px; height: 16px }
+  #people .remove { margin-right: -6px; padding: 3px; border: 0; background: none; color: var(--soft) }
+  #people .remove:hover { color: #96291c }
+  #requests { list-style: none; margin: 0; padding: 0 20px; max-height: 40%; overflow: auto; flex: none }
+  #requests li { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 8px 8px 8px 18px; border: 1px solid #e3c88f; border-radius: 14px; background: var(--honey) }
+  #requests span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis }
+  #requests button { padding: 6px 16px }
+  #grid { flex: 1; min-height: 0; display: grid; gap: 14px; padding: 0 20px; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr) }
+  #empty { flex: 1; display: grid; place-content: center; padding: 16px; text-align: center; color: var(--soft) }
+  #empty p { margin: 0; max-width: 32ch; font: italic 22px/1.45 "Sitka Heading", Constantia, Georgia, serif }
+  /* cada tela é uma foto colada no papel */
+  figure { --frame: 8px; margin: 0; position: relative; min-width: 0; min-height: 0; background: var(--sheet); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden }
+  figure video { position: absolute; inset: var(--frame); width: calc(100% - 2 * var(--frame)); height: calc(100% - 2 * var(--frame)); object-fit: contain; background: #2b231d; border-radius: 9px }
+  figure:fullscreen { --frame: 0px; border: 0; border-radius: 0 }
+  figure:fullscreen video { border-radius: 0 }
+  figure .expand { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; border-radius: 16px; background: none; cursor: zoom-in }
+  figure .expand:focus-visible { outline-offset: -3px }
+  figure.big .expand, figure:fullscreen .expand { cursor: zoom-out }
+  figcaption { position: absolute; left: 16px; bottom: 16px; max-width: calc(100% - 32px); padding: 1px 12px; border-radius: 9px; background: var(--sheet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none }
+  .tools { position: absolute; top: 16px; right: 16px; display: flex; gap: 6px; opacity: 0; transition: opacity .15s }
+  figure:hover .tools, figure:focus-within .tools, .tools.muted { opacity: 1 }
+  .tools button { padding: 8px; border-radius: 10px }
+  #grid.focused { grid-template-columns: repeat(var(--small), minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) 128px }
+  #grid.focused figure { grid-row: 2; width: 100%; max-width: 224px; justify-self: center }
+  #grid.focused figure.big { grid-row: 1; grid-column: 1 / -1; max-width: none }
+  #grid.focused figure:not(.big) .tools { display: none }
+  #status { min-height: 25px; margin: 8px 20px 0; text-align: center; color: var(--soft); font-style: italic }
+  #bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 8px 20px 20px }
+  @media (prefers-reduced-motion: reduce) { button, .tools { transition: none } }
+</style>
+
+<form id="start">
+  <h1 data-t="title"></h1>
+  <label><span data-t="yourName"></span> <input id="name" maxlength="24" autocomplete="off" spellcheck="false" autofocus></label>
+  <button id="create" class="main" data-t="create"></button>
+  <div id="or" data-t="or"></div>
+  <div id="row">
+    <input id="code" data-hint="paste" autocomplete="off" spellcheck="false">
+    <button id="enter" data-t="join"></button>
+  </div>
+  <p id="error" role="alert"></p>
+  <div id="update" hidden><span id="news"></span><button id="upgrade" type="button" data-t="update"></button></div>
+  <div id="foot"><small id="version"></small><button id="lang" type="button"></button></div>
+</form>
+
+<div id="room" hidden>
+  <ul id="people" data-label="people"></ul>
+  <ul id="requests" data-label="requests" aria-live="polite"></ul>
+  <div id="empty"><p id="hint"></p></div>
+  <div id="grid" hidden></div>
+  <p id="status" role="status"></p>
+  <div id="bar">
+    <button id="share" class="main"></button>
+    <button id="switch" hidden data-t="change"></button>
+    <button id="copy"></button>
+    <button id="leave" data-t="leave"></button>
+  </div>
+</div>
+
+<template id="i-screen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></template>
+<template id="i-pip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h4"/><rect x="13" y="13" width="9" height="7" rx="1.5"/></svg></template>
+<template id="i-close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></template>
+<template id="i-full"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></template>
+<template id="i-sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></svg></template>
+<template id="i-muted"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/></svg></template>
+
+<script>
+const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']
+const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] }
+const icon = name => $('i-' + name).content.cloneNode(true)
+const $ = id => document.getElementById(id)
+
+// ---------- textos ----------
+const TEXT = {
+  pt: {
+    title: 'P2P Screen Share', yourName: 'Seu nome', create: 'Criar sala', or: 'ou entre em uma', paste: 'Cole o código (Ctrl+V)', join: 'Entrar',
+    needName: 'Escreva seu nome', needCode: 'Cole o código que você recebeu', badCode: 'Código incompleto: copie e cole ele inteiro',
+    people: 'Participantes', requests: 'Pedidos para entrar', you: n => n + ' (você)', noName: 'Sem nome', yours: 'Sua tela',
+    share: 'Compartilhar tela', stop: 'Parar de compartilhar', change: 'Trocar tela', leave: 'Sair',
+    copyCode: 'Copiar código', copyLink: 'Copiar link', copied: 'Copiado', copyBy: 'Copie e mande para quem vai entrar:',
+    wants: n => n + ' quer entrar', allow: 'Permitir', refuse: 'Recusar', remove: n => 'Remover ' + n, sharing: 'Compartilhando a tela',
+    alone: 'Só você está na sala. Copie o código e mande para quem vai entrar.', quiet: 'Ninguém está compartilhando a tela.',
+    wait: 'Esperando quem criou a sala deixar você entrar…', refused: 'Seu pedido para entrar foi recusado.', removed: 'Você foi removido da sala.',
+    connecting: 'Conectando…', blocked: n => `Não deu para conectar direto com ${n}: uma das redes bloqueia P2P`,
+    noCapture: 'Não foi possível capturar a tela', noSound: 'O som parou: troque a tela ou compartilhe de novo', discords: 'Som pausado: há mais de um Discord aberto, feche um',
+    expandMine: 'Expandir sua tela', expand: n => 'Expandir tela de ' + n, full: 'Tela cheia', unmute: 'Ligar som', mute: 'Silenciar',
+    pip: 'Janelinha por cima de tudo', noPip: 'Não deu para abrir a janelinha. Tente de novo quando a imagem aparecer',
+    version: v => 'versão ' + v, news: v => `Nova versão ${v} disponível`, update: 'Atualizar', updating: 'Atualizando… o programa vai reabrir sozinho',
+    mismatch: 'O arquivo baixado não confere. Tente de novo em alguns minutos', failed: 'Não deu para atualizar. Veja a internet e se a pasta do programa permite gravação'
+  },
+  en: {
+    title: 'P2P Screen Share', yourName: 'Your name', create: 'Create room', or: 'or join one', paste: 'Paste the code (Ctrl+V)', join: 'Join',
+    needName: 'Enter your name', needCode: 'Paste the code you received', badCode: 'Incomplete code: copy and paste all of it',
+    people: 'Participants', requests: 'Requests to join', you: n => n + ' (you)', noName: 'No name', yours: 'Your screen',
+    share: 'Share screen', stop: 'Stop sharing', change: 'Change screen', leave: 'Leave',
+    copyCode: 'Copy code', copyLink: 'Copy link', copied: 'Copied', copyBy: 'Copy this and send it to whoever is joining:',
+    wants: n => n + ' wants to join', allow: 'Allow', refuse: 'Decline', remove: n => 'Remove ' + n, sharing: 'Sharing their screen',
+    alone: 'You are alone in the room. Copy the code and send it to whoever is joining.', quiet: 'Nobody is sharing a screen.',
+    wait: 'Waiting for the room creator to let you in…', refused: 'Your request to join was declined.', removed: 'You were removed from the room.',
+    connecting: 'Connecting…', blocked: n => `Could not connect directly to ${n}: one of the networks blocks P2P`,
+    noCapture: 'Could not capture the screen', noSound: 'Sound stopped: change the screen or share again', discords: 'Sound paused: more than one Discord is open, close one',
+    expandMine: 'Expand your screen', expand: n => `Expand ${n}'s screen`, full: 'Full screen', unmute: 'Unmute', mute: 'Mute',
+    pip: 'Floating window on top', noPip: 'Could not open the floating window. Try again once the picture appears',
+    version: v => 'version ' + v, news: v => `Version ${v} is available`, update: 'Update', updating: 'Updating… the app will reopen by itself',
+    mismatch: 'The downloaded file does not match. Try again in a few minutes', failed: 'Could not update. Check your connection and that the app folder is writable'
+  }
+}
+let lang = /^pt/i.test(navigator.language) ? 'pt' : 'en'
+const t = (id, ...args) => typeof TEXT[lang][id] === 'function' ? TEXT[lang][id](...args) : TEXT[lang][id]
+function translate() {
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en'
+  document.title = t('title')
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t)
+  for (const e of document.querySelectorAll('[data-label]')) e.ariaLabel = t(e.dataset.label)
+  for (const e of document.querySelectorAll('[data-hint]')) e.placeholder = e.ariaLabel = t(e.dataset.hint)
+  $('copy').textContent = t(copyLabel)
+  $('lang').textContent = lang === 'pt' ? 'English' : 'Português'
+  $('lang').lang = lang === 'pt' ? 'en' : 'pt-BR'
+}
+const enc = new TextEncoder(), dec = new TextDecoder()
+const b64 = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
+const unb64 = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
+const random = n => b64(crypto.getRandomValues(new Uint8Array(n)))
+const helper = location.hostname === 'localhost'   // aberta pelo P2PScreenShare.exe
+
+let me, pair, pub, box, boxPub, code, hostId, secret, key, topic, myName, goodbye, stream = null, problem = '', focus = null, myTile = null, sound = null
+const relays = new Set()   // relays prontos
+const seen = new Set()     // descarta repetidas (vários relays / replay)
+const links = new Map()    // sid -> { pc, peer, out, tile }
+const people = new Map()   // participante -> { name, live, at, key }
+
+// Aprovação: só quem criou a sala decide, e o código traz o id dele.
+// A chave do código serve só para bater na porta. Nomes, telas e tudo mais usam a chave do grupo,
+// que o dono entrega cifrada a cada aprovado e troca quando remove alguém.
+const DOOR = new Set(['knock', 'beacon', 'grant', 'refused', 'bye', 'gone'])   // nunca levam nome nem quem está na sala
+let group = null, groupRaw = '', hostKey = null, lastBeacon = 0
+const memberKeys = new Map()   // só no dono: aprovado -> chave pública
+let approved = new Set(), version = 0, notice = ''
+const waiting = new Map()  // só no dono: pedidos para entrar
+const refused = new Set()
+const isHost = () => me === hostId
+const isIn = id => id === hostId || approved.has(id)
+
+// ---------- mensagens cifradas (AES-256-GCM) e assinadas (ECDSA P-256) ----------
+// O id de cada pessoa é o hash da chave pública dela: quem tem o código não consegue falar em nome de outro.
+// Pacote: iv (12) + cifrado[ chave pública (65) + assinatura de iv+texto (64) + texto ]
+const ECDSA = { name: 'ECDSA', namedCurve: 'P-256', hash: 'SHA-256' }
+const join = (...parts) => new Uint8Array(parts.flatMap(p => [...p]))
+const idOf = async raw => b64(new Uint8Array(await crypto.subtle.digest('SHA-256', raw)).slice(0, 18))
+// Dados de conexão (que contêm IPs) vão cifrados só para o destinatário: nem outro portador do código lê.
+const ECDH = { name: 'ECDH', namedCurve: 'P-256' }
+async function shared(theirKey) {
+  const theirs = await crypto.subtle.importKey('raw', unb64(String(theirKey)), ECDH, false, [])
+  return crypto.subtle.deriveKey({ name: 'ECDH', public: theirs }, box.privateKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+}
+async function wrap(theirKey, text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  return b64(join(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await shared(theirKey), enc.encode(text)))))
+}
+async function unwrap(theirKey, sealed) {
+  const data = unb64(String(sealed))
+  return dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(0, 12) }, await shared(theirKey), data.slice(12)))
+}
+async function seal(msg) {
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const door = DOOR.has(msg.t), text = enc.encode(JSON.stringify(door ? { ...msg, key: boxPub } : { ...msg, key: boxPub, name: myName, live: !!stream }))
+  const sig = new Uint8Array(await crypto.subtle.sign(ECDSA, pair.privateKey, join(iv, text)))
+  return join(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, door ? key : group, join(pub, sig, text))))
+}
+const post = sealed => { const packet = mqtt(0x30, str(topic), sealed); for (const ws of relays) if (ws.readyState === 1) ws.send(packet) }
+const send = async msg => { if (group || DOOR.has(msg.t)) post(await seal(msg)) }
+const MAX_PEOPLE = 16, MAX_RATE = 40
+const rate = new Map()     // mensagens por pessoa nos últimos 10 s
+let queue = Promise.resolve(), pending = 0
+function receive(data) {
+  if (pending > 300) return          // enxurrada: descarta
+  pending++
+  queue = queue.then(() => open(data)).catch(() => {}).finally(() => pending--)
+}
+async function open(data) {
+  const iv = data.slice(0, 12), id = iv.join()
+  if (seen.has(id)) return
+  const decrypt = async k => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, k, data.slice(12)))
+  let inside = !!group, plain = inside && await decrypt(group).catch(() => null)
+  if (!plain) { inside = false; plain = await decrypt(key) }
+  seen.add(id)
+  if (seen.size > 20000) seen.delete(seen.values().next().value)
+  const raw = plain.slice(0, 65), sig = plain.slice(65, 129), text = plain.slice(129), from = await idOf(raw)
+  if (from === me) return
+  const count = (rate.get(from) || 0) + 1
+  rate.set(from, count)
+  if (count > MAX_RATE) return
+  const theirs = await crypto.subtle.importKey('raw', raw, ECDSA, false, ['verify'])
+  if (!await crypto.subtle.verify(ECDSA, theirs, sig, join(iv, text))) return
+  const m = JSON.parse(dec.decode(text))
+  if (DOOR.has(m.t) === inside) return     // mensagem de dentro precisa da chave do grupo
+  if (!m.to || m.to === me) await handle({ ...m, from })
+}
+
+// ---------- cliente MQTT mínimo ----------
+const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b] }
+function mqtt(type, ...parts) {
+  const body = parts.flatMap(p => [...p]), len = []
+  let n = body.length
+  do { len.push(n % 128 | (n > 127 ? 128 : 0)); n = n >> 7 } while (n)
+  return new Uint8Array([type, ...len, ...body])
+}
+function connect(url, wait = 1000) {
+  const ws = new WebSocket(url, 'mqtt')
+  ws.binaryType = 'arraybuffer'
+  let buf = new Uint8Array(), ping
+  ws.onopen = async () => {
+    // Se a janela fechar de repente, o próprio relay publica o "gone" por nós.
+    const will = await seal({ t: 'gone' })
+    if (ws.readyState !== 1) return
+    ws.send(mqtt(0x10, str('MQTT'), [4, 6, 0, 120], str('t' + random(12)), str(topic), [will.length >> 8, will.length & 255], will))
+    ping = setInterval(() => ws.send(mqtt(0xC0)), 30000)
+  }
+  ws.onmessage = e => {
+    const chunk = new Uint8Array(e.data), joined = new Uint8Array(buf.length + chunk.length)
+    joined.set(buf); joined.set(chunk, buf.length); buf = joined
+    while (buf.length > 1) {
+      let i = 1, len = 0, shift = 0, b
+      do {
+        if (i >= buf.length) return
+        b = buf[i++]; len += (b & 127) * 2 ** shift; shift += 7
+      } while (b & 128)
+      if (len > 65536) return ws.close()
+      if (buf.length < i + len) return
+      const type = buf[0] >> 4, p = buf.slice(i, i + len)
+      buf = buf.slice(i + len)
+      if (type === 2) p[1] === 0 ? ws.send(mqtt(0x82, [0, 1], str(topic), [0])) : ws.close()
+      if (type === 9 && p[2] !== 128) { wait = 1000; relays.add(ws); announce(); render() }
+      if (type === 3) receive(p.slice(2 + (p[0] << 8 | p[1])))
+    }
+  }
+  ws.onclose = () => {
+    clearInterval(ping); relays.delete(ws); render()
+    announce()                             // caiu só este relay: avisa pelos outros que continuamos aqui
+    setTimeout(connect, wait, url, Math.min(wait * 2, 30000))
+  }
+}
+
+// ---------- WebRTC: uma conexão de mão única por espectador ----------
+function link(sid, peer, out) {
+  const pc = new RTCPeerConnection(ICE), l = { pc, peer, out }
+  links.set(sid, l)
+  const timer = setTimeout(() => {
+    if (pc.connectionState === 'connected') return
+    // Quem fechou a janela também cai aqui; só avisa se a pessoa chegou a responder.
+    if (pc.remoteDescription) problem = t('blocked', nameOf(peer))
+    drop(sid)
+  }, 30000)
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'connected') { clearTimeout(timer); problem = '' }
+    if (/failed|closed/.test(pc.connectionState)) drop(sid)
+    prune()
+    render()
+  }
+  pc.ontrack = e => {
+    if (l.tile) return
+    l.tile = tile(peer, e.streams[0], nameOf(peer))
+    render()
+  }
+  return l
+}
+function drop(sid) {
+  const l = links.get(sid)
+  if (!l) return
+  links.delete(sid); l.pc.close(); l.tile?.remove(); render()
+}
+// Espera os candidatos de rede para mandar tudo numa mensagem só (relays podem trocar a ordem).
+async function localSdp(pc) {
+  await pc.setLocalDescription()
+  if (pc.iceGatheringState !== 'complete') await new Promise(done => {
+    pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && done())
+    setTimeout(done, 2000)
+  })
+  return pc.localDescription
+}
+async function offer(peer) {
+  if (!stream || !isIn(peer) || !people.has(peer) || [...links.values()].some(l => l.out && l.peer === peer)) return
+  const sid = random(12), { pc } = link(sid, peer, true)
+  for (const t of stream.getTracks()) pc.addTrack(t, stream)
+  await send({ t: 'offer', to: peer, sid, sdp: await wrap(people.get(peer).key, (await localSdp(pc)).sdp) })
+}
+const nameOf = peer => people.get(peer)?.name || t('noName')
+function forget(peer) {
+  people.delete(peer)
+  for (const [sid, l] of links) if (l.peer === peer) drop(sid)
+  render()
+}
+async function setGroup(raw) {
+  group = await crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', false, ['encrypt', 'decrypt'])
+  groupRaw = raw
+}
+// Quem está dentro dá sinal de vida; quem está fora bate na porta, com o nome cifrado só para o dono.
+async function announce() {
+  if (isIn(me)) { send({ t: 'hello' }); if (isHost()) grantAll() }
+  else if (!notice) send({ t: 'knock', who: hostKey ? await wrap(hostKey, myName) : undefined })
+}
+async function grant(id) {
+  const secretPart = JSON.stringify({ group: groupRaw, ok: [...approved], v: ++version })
+  send({ t: 'grant', to: id, box: await wrap(memberKeys.get(id), secretPart) })
+}
+const grantAll = () => { for (const id of approved) grant(id) }
+async function granted(m) {
+  const g = JSON.parse(await unwrap(m.key, m.box))
+  if (!Array.isArray(g.ok) || !(g.v > version)) return
+  const before = isIn(me)
+  version = g.v
+  approved = new Set(g.ok.filter(id => typeof id === 'string').slice(0, MAX_PEOPLE - 1))
+  if (g.group !== groupRaw) await setGroup(String(g.group))
+  for (const id of [...people.keys()]) if (!isIn(id)) forget(id)
+  if (!before) {
+    notice = ''
+    send({ t: 'hello' }); setTimeout(() => send({ t: 'hello' }), 1500)   // a segunda cobre quem ainda não recebeu a lista
+  }
+  render()
+}
+function kickedOut() {
+  notice = isIn(me) ? t('removed') : t('refused')
+  stop()
+  approved = new Set(); group = null; groupRaw = ''
+  for (const id of [...people.keys()]) forget(id)
+  render()
+}
+async function knocked(m) {
+  if (approved.has(m.from)) return grant(m.from)             // já aprovado, mas a resposta se perdeu
+  if (refused.has(m.from)) return send({ t: 'refused', to: m.from })
+  if (!m.who) {                                              // ainda não tem a chave do dono para cifrar o nome
+    if (Date.now() - lastBeacon > 500) { lastBeacon = Date.now(); send({ t: 'beacon' }) }
+    return
+  }
+  if (!waiting.has(m.from) && waiting.size >= 8) return
+  waiting.set(m.from, { name: clean(await unwrap(m.key, m.who)), at: Date.now(), key: m.key })
+  render()
+}
+async function decide(id, allow) {
+  const p = waiting.get(id)
+  waiting.delete(id)
+  if (p && allow && approved.size < MAX_PEOPLE - 1) { approved.add(id); memberKeys.set(id, p.key); grantAll() }
+  else { refused.add(id); send({ t: 'refused', to: id }) }
+  render()
+}
+async function remove(id) {
+  approved.delete(id); memberKeys.delete(id); refused.add(id)
+  forget(id)
+  send({ t: 'refused', to: id })
+  await setGroup(random(32))               // o removido não lê mais nada daqui em diante
+  grantAll()
+}
+// Só texto visível: sem caracteres de controle nem os que invertem a escrita.
+const clean = name => String(name ?? '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, 24) || t('noName')
+function prune() {
+  for (const [id, p] of waiting) if (Date.now() - p.at > 35000) { waiting.delete(id); render() }
+  for (const [peer, p] of people) if (Date.now() - p.at > 35000 && ![...links.values()].some(l => l.peer === peer && l.pc.connectionState === 'connected')) forget(peer)
+}
+async function handle(m) {
+  const fromHost = m.from === hostId
+  if (m.t === 'bye') { waiting.delete(m.from); return forget(m.from) }
+  if (m.t === 'gone') {                    // pode ter sido só um relay: espera sinal de vida antes de remover
+    const p = people.get(m.from)
+    waiting.delete(m.from); render()
+    if (p) { p.at = 0; setTimeout(prune, 4000) }
+    return
+  }
+  if (m.t === 'knock') return isHost() && knocked(m)
+  if (m.t === 'beacon') {
+    if (fromHost && !hostKey) { hostKey = m.key; if (!isIn(me)) announce() }
+    return
+  }
+  if (m.t === 'grant') return fromHost && m.to === me && granted(m)
+  if (m.t === 'refused') return fromHost && m.to === me && kickedOut()
+
+  if (!isIn(m.from) || !isIn(me)) return
+  const isNew = !people.has(m.from)
+  people.set(m.from, { name: clean(m.name), live: !!m.live, at: Date.now(), key: m.key })
+  render()
+  if (isNew && !m.to) send({ t: 'hello', to: m.from })   // quem chega já recebe os nomes de todos
+  if (m.sid !== undefined && !/^[\w-]{16}$/.test(m.sid)) return
+  const l = links.get(m.sid)
+  const sdp = async type => ({ type, sdp: await unwrap(m.key, m.sdp) })
+  if (m.t === 'hello') return offer(m.from)
+  if (m.t === 'live') return send({ t: 'hello', to: m.from })
+  if (m.t === 'offer' && m.sid && !l) {
+    for (const [sid, x] of links) if (!x.out && x.peer === m.from) drop(sid)
+    const { pc } = link(m.sid, m.from, false)
+    await pc.setRemoteDescription(await sdp('offer'))
+    return send({ t: 'answer', to: m.from, sid: m.sid, sdp: await wrap(m.key, (await localSdp(pc)).sdp) })
+  }
+  if (!l || l.peer !== m.from) return
+  if (m.t === 'answer' && l.out && l.pc.signalingState === 'have-local-offer') await l.pc.setRemoteDescription(await sdp('answer'))
+  if (m.t === 'stop' && !l.out) drop(m.sid)
+}
+
+// ---------- telas ----------
+function button(cls, label, pic, onclick) {
+  const b = document.createElement('button')
+  b.className = cls; b.title = b.ariaLabel = label; if (pic) b.append(icon(pic)); b.onclick = onclick
+  return b
+}
+function tile(peer, media, name) {
+  const mine = peer === me, box = document.createElement('figure'), v = document.createElement('video')
+  const caption = document.createElement('figcaption'), tools = document.createElement('div')
+  box.dataset.peer = peer
+  caption.textContent = mine ? t('yours') : name
+  tools.className = 'tools'
+  v.autoplay = v.playsInline = true
+  // Não há botão de pausa: se a janelinha pausar o vídeo ao fechar, ele volta a tocar.
+  v.onpause = () => v.isConnected && v.play().catch(() => {})
+  v.muted = mine || !!sound              // nunca toca o próprio som, nem devolve o dos outros
+  if (sound && !mine) v.dataset.auto = 1
+  v.srcObject = media
+  const full = () => document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen()
+  // Clicar expande; clicar de novo volta. Com uma tela só, vai para tela cheia.
+  const expand = button('expand', mine ? t('expandMine') : t('expand', name), '', () => {
+    if (document.fullscreenElement || $('grid').childElementCount === 1) return full()
+    focus = focus === peer ? null : peer
+    render()
+  })
+  expand.title = ''
+  if (!mine && media.getAudioTracks().length) {
+    const mute = button('mute', '', '', () => { delete v.dataset.auto; v.muted = !v.muted })
+    const show = () => {
+      mute.replaceChildren(icon(v.muted ? 'muted' : 'sound'))
+      mute.title = mute.ariaLabel = v.muted ? t('unmute') : t('mute')
+      tools.classList.toggle('muted', v.muted)
+    }
+    v.onvolumechange = show; show()
+    tools.append(mute)
+  }
+  if (document.pictureInPictureEnabled) tools.append(button('pip', t('pip'), 'pip', async () => {
+    try { document.pictureInPictureElement === v ? await document.exitPictureInPicture() : await v.requestPictureInPicture() }
+    catch { problem = t('noPip'); render() }
+  }))
+  tools.append(button('full', t('full'), 'full', full))
+  box.append(v, expand, caption, tools)
+  $('grid').append(box)
+  v.play().catch(() => { v.muted = true; v.play().catch(() => {}) })
+  return box
+}
+function stop() {
+  stream?.getTracks().forEach(t => t.stop())
+  stream = null
+  myTile?.remove(); myTile = null
+  sound?.close(); sound = null
+  for (const v of document.querySelectorAll('video[data-auto]')) { delete v.dataset.auto; v.muted = false }
+  for (const [sid, l] of links) if (l.out) { send({ t: 'stop', to: l.peer, sid }); drop(sid) }
+  render()
+}
+// Só refaz a lista quando muda, para não atrapalhar um clique no meio.
+function list(id, items, make) {
+  const state = JSON.stringify(items.map(([key, p]) => [key, p.name, p.live]))
+  if ($(id).dataset.state === state) return
+  $(id).dataset.state = state
+  $(id).replaceChildren(...items.map(make))
+}
+function render() {
+  if (!me) return
+  const inside = isIn(me), all = inside ? [[me, { name: t('you', myName), live: !!stream }], ...people] : []
+  list('people', all, ([id, p]) => {
+    const li = document.createElement('li'), name = document.createElement('span')
+    name.textContent = p.name
+    if (p.live) { li.className = 'live'; li.title = t('sharing'); li.append(icon('screen')) }
+    li.append(name)
+    if (isHost() && id !== me) li.append(button('remove', t('remove', p.name), 'close', () => remove(id)))
+    return li
+  })
+  list('requests', [...waiting], ([id, p]) => {
+    const li = document.createElement('li'), text = document.createElement('span')
+    const yes = button('main', t('allow'), '', () => decide(id, true)), no = button('', t('refuse'), '', () => decide(id, false))
+    text.textContent = t('wants', p.name); yes.textContent = t('allow'); no.textContent = t('refuse')
+    li.append(text, yes, no)
+    return li
+  })
+  const first = waiting.values().next().value
+  document.title = first ? t('wants', first.name) : t('title')   // aparece na barra de tarefas
+  const tiles = [...$('grid').children], big = tiles.length > 1 && tiles.find(t => t.dataset.peer === focus)
+  const columns = Math.ceil(Math.sqrt(tiles.length))
+  $('grid').hidden = !tiles.length
+  $('empty').hidden = !!tiles.length
+  $('grid').classList.toggle('focused', !!big)
+  $('grid').style.setProperty('--cols', innerWidth < innerHeight ? Math.max(1, Math.ceil(tiles.length / columns)) : columns)
+  $('grid').style.setProperty('--small', Math.max(1, tiles.length - 1))
+  for (const t of tiles) t.classList.toggle('big', t === big)
+  $('hint').textContent = notice || !inside ? notice || t('wait') : people.size ? t('quiet') : t('alone')
+  $('share').textContent = stream ? t('stop') : t('share')
+  $('share').className = stream ? 'stop' : 'main'
+  $('switch').hidden = !stream
+  $('share').hidden = !inside || !navigator.mediaDevices?.getDisplayMedia
+  $('copy').hidden = !inside
+  const connected = relays.size || [...links.values()].some(l => l.pc.connectionState === 'connected')
+  $('status').textContent = problem || (connected ? '' : t('connecting'))
+}
+addEventListener('resize', render)
+
+// ---------- compartilhar ----------
+// Som do PC sem o Discord, vindo do P2PScreenShare.exe (PCM estéreo, 48 kHz, 16 bits).
+function pcSound() {
+  const ctx = new AudioContext({ sampleRate: 48000 }), out = ctx.createMediaStreamDestination()
+  const ws = new WebSocket('ws://' + location.host + location.pathname + 'som')
+  let next = 0, closed = false
+  ws.binaryType = 'arraybuffer'
+  ws.onmessage = e => {
+    if (typeof e.data === 'string') { problem = e.data && t('discords'); return render() }   // aviso do programa
+    const pcm = new Int16Array(e.data), n = pcm.length / 2, now = Math.ceil(ctx.currentTime * 48000)
+    if (!n || next > now + 14400) return        // atrasou mais de 300 ms: descarta
+    if (next < now) next = now + 2880           // folga de 60 ms contra engasgos
+    const buf = ctx.createBuffer(2, n, 48000)
+    for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) d[i] = pcm[i * 2 + c] / 32768 }
+    const src = ctx.createBufferSource()
+    src.buffer = buf; src.connect(out); src.start(next / 48000); next += n
+  }
+  ws.onclose = () => { if (!closed) { problem = t('noSound'); render() } }
+  ctx.resume()
+  return { track: out.stream.getAudioTracks()[0], close() { closed = true; ws.close(); ctx.close() } }
+}
+// O navegador abre o seletor de monitor, janela ou aba. Cancelar mantém a transmissão atual.
+async function share() {
+  let picked
+  try {
+    picked = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: { max: 30 } }, audio: !helper,
+      monitorTypeSurfaces: 'include', surfaceSwitching: 'include', selfBrowserSurface: 'exclude', systemAudio: 'exclude', windowAudio: 'window'
+    })
+  } catch (e) {
+    if (e.name !== 'NotAllowedError') { problem = t('noCapture'); render() }
+    return
+  }
+  if (!isIn(me)) return picked.getTracks().forEach(t => t.stop())   // removido com o seletor aberto
+  stop()
+  problem = ''
+  // Som de monitor ou janela pode trazer o Discord junto: sem o programa, só aceita som de aba.
+  if (picked.getVideoTracks()[0].getSettings().displaySurface !== 'browser') for (const t of picked.getAudioTracks()) { t.stop(); picked.removeTrack(t) }
+  if (helper) {
+    sound = pcSound()
+    picked.addTrack(sound.track)
+    for (const v of document.querySelectorAll('video')) if (!v.muted) { v.dataset.auto = 1; v.muted = true }   // senão o som dos outros voltaria para eles
+  }
+  stream = picked
+  myTile = tile(me, picked)
+  picked.getVideoTracks()[0].onended = () => stream === picked && stop()
+  send({ t: 'live' })
+  render()
+}
+$('share').onclick = () => stream ? stop() : share()
+$('switch').onclick = share
+
+// ---------- entrar e sair ----------
+const hosted = location.protocol === 'https:', copyLabel = hosted ? 'copyLink' : 'copyCode'
+const readCode = text => text.trim().match(/(?:^|#)([\w-]{46})$/)?.[1]   // aceita o código ou o link inteiro
+function complain(input, text) { $('error').textContent = text; input.focus() }
+$('start').oninput = () => $('error').textContent = ''
+$('start').onsubmit = e => {
+  e.preventDefault()
+  const name = $('name').value.trim(), joining = e.submitter === $('enter'), pasted = joining && readCode($('code').value)
+  if (!name) return complain($('name'), t('needName'))
+  if (joining && !pasted) return complain($('code'), $('code').value ? t('badCode') : t('needCode'))
+  enterRoom(name, pasted)
+}
+// Enter entra na sala se já houver um código colado.
+$('start').onkeydown = e => {
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT' && (e.target === $('code') || $('code').value)) { e.preventDefault(); $('start').requestSubmit($('enter')) }
+}
+async function enterRoom(name, pasted) {
+  myName = name
+  pair = await crypto.subtle.generateKey(ECDSA, false, ['sign', 'verify'])   // nova a cada entrada; a privada não sai daqui
+  pub = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))
+  box = await crypto.subtle.generateKey(ECDH, false, ['deriveKey'])
+  boxPub = b64(new Uint8Array(await crypto.subtle.exportKey('raw', box.publicKey)))
+  me = await idOf(pub)
+  code = pasted || random(16) + me         // segredo de 128 bits (22 letras) + id de quem criou (24)
+  secret = code.slice(0, 22); hostId = code.slice(22)
+  $('start').hidden = true; $('room').hidden = false
+  if (hosted) history.replaceState(null, '', '#' + code)
+  render()
+  const base = await crypto.subtle.importKey('raw', enc.encode(secret), 'HKDF', false, ['deriveKey', 'deriveBits'])
+  const hkdf = info => ({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: enc.encode(info) })
+  key = await crypto.subtle.deriveKey(hkdf('mensagens'), base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+  topic = 'sala/' + [...new Uint8Array(await crypto.subtle.deriveBits(hkdf('topico'), base, 128))].map(b => b.toString(16).padStart(2, '0')).join('')
+  if (isHost()) await setGroup(random(32))
+  goodbye = await seal({ t: 'bye' })       // pronta antes: ao fechar a janela não dá tempo de cifrar
+  RELAYS.forEach(url => connect(url))
+  setInterval(() => {
+    announce()                             // recupera sozinho mensagens ou conexões perdidas
+    prune(); rate.clear()
+  }, 10000)
+}
+$('lang').onclick = () => { lang = lang === 'pt' ? 'en' : 'pt'; $('error').textContent = ''; translate(); checkUpdate() }
+translate()
+$('copy').onclick = async () => {
+  const text = hosted ? location.href : code
+  try { await navigator.clipboard.writeText(text) } catch { return prompt(t('copyBy'), text) }
+  $('copy').textContent = t('copied')
+  setTimeout(() => $('copy').textContent = t(copyLabel), 1500)
+}
+$('leave').onclick = () => { history.replaceState(null, '', location.pathname); location.reload() }
+addEventListener('pagehide', () => { if (goodbye) post(goodbye); for (const l of links.values()) l.pc.close() })
+addEventListener('pageshow', e => e.persisted && location.reload())
+if (readCode(location.hash)) $('code').value = readCode(location.hash)
+
+// ---------- atualização (só no P2PScreenShare.exe) ----------
+// Aparece só na tela inicial, para nunca derrubar uma sala no meio.
+async function checkUpdate() {
+  if (!helper || $('start').hidden || $('upgrade').disabled) return
+  try {
+    const [current, next] = (await (await fetch(location.pathname + 'versao')).text()).split('|')
+    $('version').textContent = t('version', current)
+    $('update').hidden = !next
+    $('news').textContent = t('news', next)
+  } catch {}
+}
+if (helper) { checkUpdate(); setInterval(checkUpdate, 3000) }
+$('upgrade').onclick = async () => {
+  $('upgrade').disabled = true
+  $('news').textContent = t('updating')
+  try {
+    const reply = await fetch(location.pathname + 'atualizar', { method: 'POST' })
+    if (!reply.ok) { $('error').textContent = t(await reply.text() === 'mismatch' ? 'mismatch' : 'failed'); $('upgrade').disabled = false }
+  } catch {}   // a janela fechou: está reiniciando
+}
+
+// ---------- sem cara de navegador ----------
+addEventListener('contextmenu', e => e.preventDefault())
+addEventListener('dragover', e => e.preventDefault())
+addEventListener('drop', e => e.preventDefault())
+if (helper) addEventListener('keydown', e => {
+  const command = e.ctrlKey && !e.altKey && !/^[acvxz]$/i.test(e.key)   // sobra copiar, colar, recortar, desfazer
+  if (command || (e.ctrlKey && e.shiftKey) || /^F([1-9]|10|12)$/.test(e.key) || (e.altKey && /^Arrow/.test(e.key))) e.preventDefault()
+}, true)
+</script>
+</html>
