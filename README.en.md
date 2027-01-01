@@ -14,6 +14,12 @@ Free · a single file under 1 MB · [got a virus warning?](#virus-warning)
 
 *Telinha* is Portuguese for "little screen".
 
+## In action
+
+![A match of Elden Ring Nightreign watched in Telinha, with the Sakura theme](docs/game.jpg)
+
+A match of Elden Ring Nightreign as the viewer sees it, with the **Sakura** theme. Player names were removed.
+
 ## Why use it
 
 | | |

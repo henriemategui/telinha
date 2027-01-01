@@ -12,6 +12,12 @@ Grátis · um arquivo só, com menos de 1 MB · [apareceu um alerta de vírus?](
   <img src="docs/room-pt-light.png" alt="Sala da Telinha com duas pessoas compartilhando a tela e um pedido para entrar esperando aprovação">
 </picture>
 
+## Na prática
+
+![Uma partida de Elden Ring Nightreign assistida na Telinha, com o tema Sakura](docs/game.jpg)
+
+Uma partida de Elden Ring Nightreign na tela de quem assiste, com o tema **Sakura**. Os apelidos dos jogadores foram apagados.
+
 ## Por que usar
 
 | | |
