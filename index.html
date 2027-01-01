@@ -44,7 +44,7 @@
   #news { flex: 1 }
   #foot { display: flex; flex-wrap: wrap; gap: 2px 4px; justify-content: space-between; align-items: center; min-height: 30px; color: var(--soft) }
   #foot small { font-size: 14px }
-  #lang, #forget, #check, #roomcheck {  padding: 2px 0; border: 0; background: none; font-size: 14px; text-decoration: underline; text-underline-offset: 3px }
+  #lang, #forget, #check, #roomcheck, #roomsounds {  padding: 2px 0; border: 0; background: none; font-size: 14px; text-decoration: underline; text-underline-offset: 3px }
   #error { margin: 0; min-height: 25px; color: #96291c }
 
   #room { flex: 1; min-height: 0; display: flex; flex-direction: column }
@@ -136,7 +136,7 @@
     <button id="copy" data-tip="tipCopy"></button>
     <button id="leave" data-tip="tipLeave" data-t="leave"></button>
   </div>
-  <div id="about"><small id="roomversion"></small><button id="roomcheck" class="link" hidden data-t="check" data-tip="tipCheck"></button></div>
+  <div id="about"><small id="roomversion"></small><button id="roomsounds" class="link" data-tip="tipSounds"></button><button id="roomcheck" class="link" hidden data-t="check" data-tip="tipCheck"></button></div>
 </div>
 
 <template id="i-screen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></template>
@@ -177,6 +177,7 @@ const TEXT = {
     check: 'Procurar atualização', tipCheck: 'O programa já procura sozinho ao abrir e a cada 30 minutos', checking: 'Procurando…', latest: 'Você já tem a versão mais nova', checkFailed: 'Não deu para procurar. Veja a internet',
     recent: 'Salas recentes', ownRoom: 'Sala criada por você', roomOf: n => 'Sala de ' + n, forget: 'Apagar dados salvos', tipForget: 'Apaga deste PC seu nome, suas preferências e as salas recentes',
     tipOwnRoom: 'Volta para a sala, ou reabre com o mesmo código se ela estiver vazia', tipRoom: 'Pede para entrar de novo',
+    soundsOn: 'Avisos sonoros: ligados', soundsOff: 'Avisos sonoros: desligados', tipSounds: 'Toca quando alguém pede para entrar, entra, sai ou compartilha. Enquanto você compartilha, só toca o pedido de entrada',
     pointer: 'Mostrar meu mouse', tipPointer: 'Vale ao escolher a tela. Se o mouse sumir no seu jogo, desmarque e compartilhe de novo',
     noDiscord: 'Não enviar o som do Discord', tipDiscord: 'Você continua ouvindo a chamada. Desmarcado, quem assiste ouve todo o som do PC',
     tipCreate: 'Abre uma sala nova e gera um código para você mandar', tipJoin: 'Pede para entrar na sala do código colado', tipUpdate: 'Baixa a versão nova e reabre o programa',
@@ -207,6 +208,7 @@ const TEXT = {
     check: 'Check for updates', tipCheck: 'The app already checks by itself at start and every 30 minutes', checking: 'Checking…', latest: 'You have the latest version', checkFailed: 'Could not check. Look at your connection',
     recent: 'Recent rooms', ownRoom: 'Room you created', roomOf: n => n + "'s room", forget: 'Erase saved data', tipForget: 'Erases your name, preferences and recent rooms from this PC',
     tipOwnRoom: 'Goes back to the room, or reopens it with the same code if it is empty', tipRoom: 'Asks to join again',
+    soundsOn: 'Sound alerts: on', soundsOff: 'Sound alerts: off', tipSounds: 'Plays when someone asks to join, joins, leaves or shares. While you share, only requests to join play',
     pointer: 'Show my pointer', tipPointer: 'Applies when picking the screen. If the pointer vanishes in your game, untick and share again',
     noDiscord: 'Leave Discord sound out', tipDiscord: 'You still hear the call. Unticked, viewers hear all the sound of this PC',
     tipCreate: 'Opens a new room and makes a code for you to send', tipJoin: 'Asks to join the room of the pasted code', tipUpdate: 'Downloads the new version and reopens the app',
@@ -229,6 +231,7 @@ function translate() {
   for (const e of document.querySelectorAll('[data-label]')) e.ariaLabel = t(e.dataset.label)
   for (const e of document.querySelectorAll('[data-hint]')) e.placeholder = e.ariaLabel = t(e.dataset.hint)
   showRooms()
+  showSounds()
   $('copy').textContent = t(copyLabel)
   $('lang').textContent = lang === 'pt' ? 'English' : 'Português'
   $('lang').lang = lang === 'pt' ? 'en' : 'pt-BR'
@@ -520,7 +523,7 @@ async function offer(peer) {
 }
 const nameOf = peer => people.get(peer)?.name || t('noName')
 function forget(peer) {
-  people.delete(peer)
+  if (people.delete(peer)) departed(peer)
   notWatching.delete(peer)
   for (const [sid, l] of links) if (l.peer === peer) drop(sid)
   render()
@@ -602,12 +605,13 @@ function listen() {
   conflict = beacons.size > 0 && ![...beacons.keys()].some(isIn)
   if (before && !conflict) soon('knock', announce)
 }
-async function enterWith(list) {           // everything I knew is replaced by what I was given
+async function enterWith(list, waited) {           // everything I knew is replaced by what I was given
   entries.clear(); removals.clear(); beacons.clear(); conflict = false
   for (const x of list) { const r = await check(x); if (r) put(r) }
   members = new Map()
   if (!workOut().found.has(me)) return refresh()
-  notice = ''; roomApp = app
+  notice = ''; roomApp = app; quietUntil = Date.now() + 4000
+  if (waited) chime('join')
   newKey()
   refresh()
   hello()
@@ -627,6 +631,8 @@ function kickedOut(why = isIn(me) ? t('removed') : t('refused')) {
   const wasIn = !!myRaw
   notice = why
   stop()
+  heard.clear()
+  chime('no')
   waiting.clear(); entries.clear(); removals.clear(); theirKeys.clear(); away.clear(); beacons.clear()
   members = new Map(); out = new Set(); myKey = null; myRaw = ''; conflict = false
   for (const id of [...people.keys()]) forget(id)
@@ -642,6 +648,7 @@ async function knocked(m) {
   const name = await openBox(m.key, m.who)
   if (name === null) return beacon()       // does not know me yet, so could not tell me the name
   if (!waiting.has(m.from) && waiting.size >= 8) return
+  if (!waiting.has(m.from)) chime('request')
   waiting.set(m.from, { name: clean(name), at: Date.now(), key: m.key })
   render()
 }
@@ -672,6 +679,46 @@ async function remove(id) {
   turnAway(id)
   hello()
 }
+// ---------- feedback sounds ----------
+// Short notes made here, with no files: [frequency, start, length].
+const CHIMES = {
+  request: [[659, 0, .5], [880, .14, .7]], join: [[523, 0, .35], [659, .1, .5]], leave: [[587, 0, .35], [440, .1, .5]],
+  screen: [[523, 0, .3], [659, .09, .3], [784, .18, .6]], stop: [[587, 0, .25], [392, .09, .45]], no: [[330, 0, .35], [262, .15, .55]]
+}
+let speaker, quietUntil = 0
+const lastChime = {}, heard = new Set(), restarting = new Map()   // heard: people whose arrival is already known
+function chime(kind) {
+  if (prefs.sounds === false || Date.now() - (lastChime[kind] || 0) < 1500) return
+  // Windows can leave only one program out of the shared sound, and that is Discord. While sharing, viewers could
+  // hear these too, so only the one that needs an answer plays.
+  if (stream && kind !== 'request') return
+  lastChime[kind] = Date.now()
+  speaker ??= new AudioContext()
+  speaker.resume()
+  const out = speaker.createGain(), start = speaker.currentTime + .03
+  out.gain.value = .16
+  out.connect(speaker.destination)
+  for (const [note, at, length] of CHIMES[kind]) {
+    const o = speaker.createOscillator(), g = speaker.createGain()
+    o.type = 'triangle'; o.frequency.value = note
+    g.gain.setValueAtTime(0, start + at)
+    g.gain.linearRampToValueAtTime(1, start + at + .012)
+    g.gain.exponentialRampToValueAtTime(.001, start + at + length)
+    o.connect(g).connect(out); o.start(start + at); o.stop(start + at + length)
+  }
+  clearTimeout(chime.rest)
+  chime.rest = setTimeout(() => speaker.suspend(), 2000)
+}
+const settled = () => isIn(me) && Date.now() > quietUntil    // silent about whoever was already here when I came in
+function arrived(id) {
+  if (heard.has(id)) return
+  heard.add(id)
+  if (settled()) chime('join')
+}
+function departed(id, wait = 3000) {       // a brief drop or an update is not a departure
+  setTimeout(() => { if (isIn(me) && !people.has(id) && !(Date.now() < restarting.get(id)) && heard.delete(id)) chime('leave') }, wait)
+}
+
 // Visible text only: no control characters or ones that reverse the writing direction.
 const clean = name => String(name ?? '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, 24) || t('noName')
 const version3 = v => /^\d{1,5}(\.\d{1,5}){2}$/.test(v) ? v : ''
@@ -700,7 +747,7 @@ async function handle(m) {
   if (!isIn(me)) {
     if (notice) return
     if (m.t === 'beacon') return sawBeacon(m)
-    if (m.t === 'grant' && m.to === me) return isIn(m.from) && Array.isArray(m.list) ? enterWith(m.list) : soon('knock', announce)
+    if (m.t === 'grant' && m.to === me) return isIn(m.from) && Array.isArray(m.list) ? enterWith(m.list, true) : soon('knock', announce)
     if (m.t === 'refused') return m.to === me && wasRefused(m)
     return
   }
@@ -709,15 +756,20 @@ async function handle(m) {
   if (m.t === 'refused') return m.to === me && wasRefused(m)
   if (DOOR.has(m.t) || !isIn(m.from)) return
 
-  const isNew = !people.has(m.from)
+  const isNew = !people.has(m.from), wasLive = !!people.get(m.from)?.live
   people.set(m.from, { name: clean(m.name), live: !!m.live, at: Date.now(), key: m.key })
-  if (isNew) remember()
+  if (isNew) { remember(); arrived(m.from) }
+  if (!!m.live !== wasLive && settled()) chime(m.live ? 'screen' : 'stop')
   render()
   if (isNew && !m.to) hello(m.from)        // newcomers get everyone's name right away
   if (m.sid !== undefined && !/^[\w-]{16}$/.test(m.sid)) return
   if (m.t === 'records') return await take(m.list) && isIn(me) && soon('hello', hello)
   if (m.t === 'hello' && typeof m.d === 'string' && m.d !== digest) soon('records', () => shareRecords())
-  if (m.t === 'away') return forget(m.from)   // restarting to update: will be right back
+  if (m.t === 'away') {                    // restarting to update: will be right back
+    restarting.set(m.from, Date.now() + 30000)
+    forget(m.from)
+    return departed(m.from, 31000)
+  }
   const l = links.get(m.sid)
   const sdp = async type => ({ type, sdp: await unwrap(m.key, m.sdp) })
   if (m.t === 'hello') return offer(m.from)
@@ -917,6 +969,15 @@ function adjust() {
   for (const l of links.values()) if (l.out) tune(l)
 }
 $('quality').onchange = $('fps').onchange = () => { prefs.quality = $('quality').value; prefs.fps = $('fps').value; save(); adjust() }
+function showSounds() {
+  const on = prefs.sounds !== false
+  $('roomsounds').textContent = t(on ? 'soundsOn' : 'soundsOff')
+  $('roomsounds').ariaPressed = on
+}
+$('roomsounds').onclick = () => {
+  prefs.sounds = prefs.sounds === false; save(); showSounds()
+  lastChime.join = 0; chime('join')        // a sample, when turned on
+}
 $('showpointer').onchange = () => { prefs.pointer = $('showpointer').checked; save() }
 $('nodiscord').onchange = () => { prefs.discord = !$('nodiscord').checked; save(); sound?.reopen() }
 // The browser opens the monitor, window or tab picker. Cancelling keeps the current stream.
@@ -948,7 +1009,7 @@ async function share() {
   send({ t: 'live' })
   render()
 }
-$('share').onclick = () => stream ? stop() : share()
+$('share').onclick = () => { if (!stream) return share(); stop(); chime('stop') }
 $('switch').onclick = share
 
 // ---------- join and leave ----------
@@ -1044,7 +1105,7 @@ function showRooms() {
 async function loadPrefs() {
   try {
     const p = JSON.parse(await (await fetch(location.pathname + 'preferences')).text())
-    for (const k of ['name', 'lang', 'quality', 'fps', 'discord', 'pointer', 'volume']) if (p[k] !== undefined) prefs[k] = p[k]
+    for (const k of ['name', 'lang', 'quality', 'fps', 'discord', 'pointer', 'volume', 'sounds']) if (p[k] !== undefined) prefs[k] = p[k]
     if (Array.isArray(p.rooms)) prefs.rooms = p.rooms.filter(r => readCode(String(r?.code)))
     if (prefs.lang === 'pt' || prefs.lang === 'en') lang = prefs.lang
     if (!$('name').value) $('name').value = prefs.name || ''
