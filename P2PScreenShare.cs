@@ -3,9 +3,14 @@
 using System; using System.Collections.Generic; using System.Diagnostics; using System.IO; using System.Reflection;
 using System.Text; using Microsoft.Win32; using System.Windows.Forms;
 using System.Net; using System.Net.WebSockets;
-using System.Runtime.InteropServices; using System.Threading;
+using System.Runtime.InteropServices; using System.Security.Cryptography; using System.Threading;
 
 // Only loads DLLs from Windows, never one planted next to the .exe.
+[assembly: AssemblyTitle("P2P Screen Share")]
+[assembly: AssemblyProduct("P2P Screen Share")]
+[assembly: AssemblyDescription("Peer-to-peer screen sharing room")]
+[assembly: AssemblyVersion(Room.AppVersion)]
+[assembly: AssemblyFileVersion(Room.AppVersion)]
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
 [ComImport, Guid("94ea2b94-e9cc-49e0-c0ff-ee64ca8f5b90"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -22,6 +27,9 @@ public interface IAudioClient {
   void GetDevicePeriod(out long a, out long b); void Start(); void Stop(); void Reset(); void SetEventHandle(IntPtr h);
   void GetService(ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object o);
 }
+[ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IPropertyStore { void GetCount(out uint n); void GetAt(uint i, IntPtr key); void GetValue(IntPtr key, IntPtr value); void SetValue(ref PropertyKey key, IntPtr value); void Commit(); }
+[StructLayout(LayoutKind.Sequential, Pack = 4)] public struct PropertyKey { public Guid Group; public int Id; }
 [ComImport, Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 public interface ICapture {
   void GetBuffer(out IntPtr data, out uint frames, out uint flags, out long pos, out long qpc);
@@ -34,7 +42,7 @@ public class Handler : IActivateHandler, IAgileObject {
 
 static class Room {
   // Filled in by publish.cmd
-  const string AppVersion = "1.0.1";
+  internal const string AppVersion = "1.0.2";
   const string Repository = "henriemategui/p2p-screen-share";      // owner/name on GitHub; empty = never checks for updates
   const string PublicKey = "<RSAKeyValue><Modulus>xEfjmEVO7x/KMmOGCtujA+r9FiF2xG+1Q95I3JPs8ztWv8+st3f+1pRKYBm5pZoNL8mxYCeUXrAWW7lc3/DinYyCH3MiMjvX2vekp46JRsYIoXKGGw78+TzrgzQ6qjbyUmCBWg81ailzn4fQK5pcGHYq1vxdO5RTrk3KTDmjIhs4ZBCtzAwPTF4I07t00CuSts2OSXHicmIaHECfCpcIa7HOajY/DRP5Zg58QO8+my8iWQXBHxziIRWpc+zTYSlnncp9b2IvjF3sBOEtkFTbqxYdUxljXq44BtbS0IMMSe70PIK4L+kE28b/SiVjlQhenBm7RAPaffnXpOEP7rka1sQxqijiCYZ+vCr4T2zvBA4iPgBP3BnADqhdso1GzloyCuVO5josmnmjRMVD3bbjde31eKT4Ez6/jlwINfRMeBZNIK9Yrxf525lO7sP1wC+1iVmBkL0rLoCGQCIQLY7rWBDgxhT1GY2yhqXUIbKywKP7cMPLW5h8t3Syh5A+fdoJ</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>";     // only accepts versions signed by the matching private key
   static readonly string UpdateUrl = Repository == "" ? "" : "https://raw.githubusercontent.com/" + Repository + "/main/dist/";
@@ -85,11 +93,11 @@ static class Room {
   static void Notify(WebSocket ws, string text) {
     ws.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(text)), WebSocketMessageType.Text, true, CancellationToken.None).Wait();
   }
-  static void StreamSound(WebSocket ws) {
+  static void StreamSound(WebSocket ws, bool everything) {
     bool notified = false;
     var closed = ws.ReceiveAsync(new ArraySegment<byte>(new byte[16]), CancellationToken.None);
     while (ws.State == WebSocketState.Open && !closed.IsCompleted) {
-      int target = FindDiscord();
+      int target = everything ? 0 : FindDiscord();
       if (target < 0) { if (!notified) Notify(ws, "discords"); notified = true; closed.WaitQuietly(2000); continue; }
       if (notified) Notify(ws, ""); notified = false;
       int self = Process.GetCurrentProcess().Id;
@@ -100,7 +108,7 @@ static class Room {
         object o; var iid = typeof(ICapture).GUID; c.GetService(ref iid, out o); var cap = (ICapture)o;
         c.Start(); int lastCheck = Environment.TickCount;
         while (!closed.IsCompleted) {
-          if (Environment.TickCount - lastCheck > 500) { lastCheck = Environment.TickCount; if (FindDiscord() != target) break; } // Discord opened or closed
+          if (Environment.TickCount - lastCheck > 500) { lastCheck = Environment.TickCount; if (!everything && FindDiscord() != target) break; } // Discord opened or closed
           ev.WaitOne(100); uint n; cap.GetNextPacketSize(out n);
           while (n > 0) {
             IntPtr d; uint f; long a, b; cap.GetBuffer(out d, out n, out f, out a, out b);
@@ -120,16 +128,20 @@ static class Room {
     try {
       string route = x.Request.Url.AbsolutePath;
       if (route == basePath + "sound" && x.Request.IsWebSocketRequest && x.Request.Headers["Origin"] == origin) { // no other site can listen
-        using (var ws = x.AcceptWebSocketAsync(null).Result.WebSocket) StreamSound(ws);
+        using (var ws = x.AcceptWebSocketAsync(null).Result.WebSocket) StreamSound(ws, x.Request.Url.Query == "?all");
         return;
       }
       if (route == basePath + "version" && x.Request.HttpMethod == "GET") { Reply(x, 200, AppVersion + "|" + newVersion); return; }
+      if (route == basePath + "preferences" && x.Request.HttpMethod == "GET") { Reply(x, 200, LoadPreferences()); return; }
+      if (route == basePath + "preferences" && x.Request.HttpMethod == "POST" && x.Request.Headers["Origin"] == origin) { SavePreferences(ReadBody(x, 65536)); Reply(x, 200, "ok"); return; }
+      if (route == basePath + "claim" && x.Request.HttpMethod == "POST" && x.Request.Headers["Origin"] == origin) { Reply(x, 200, Claim(ReadBody(x, 64)) ? "ok" : "busy"); return; }
       if (route == basePath + "update" && x.Request.HttpMethod == "POST" && x.Request.Headers["Origin"] == origin) {
         try { Update(); } catch (InvalidDataException) { Reply(x, 500, "mismatch"); return; } catch (Exception) { Reply(x, 500, "failed"); return; }
-        Reply(x, 200, "ok"); Thread.Sleep(300);
+        Reply(x, 200, "ok"); Thread.Sleep(800);   // time to tell the room we will be right back
         TerminateJobObject(job, 0); return;       // closes the window; Main cleans up and opens the new version
       }
       if (route == basePath && x.Request.HttpMethod == "GET") {
+        Claim("");   // back on the start screen: no room is open here
         x.Response.ContentType = "text/html; charset=utf-8"; x.Response.Headers["Cache-Control"] = "no-store";
         x.Response.Headers["Content-Security-Policy"] = policy;
         x.Response.Headers["X-Frame-Options"] = "DENY"; x.Response.Headers["X-Content-Type-Options"] = "nosniff";
@@ -145,6 +157,39 @@ static class Room {
     int a = html.IndexOf("<" + tag + ">") + tag.Length + 2, b = html.IndexOf("</" + tag + ">", a);
     using (var sha = System.Security.Cryptography.SHA256.Create())
       return "'sha256-" + Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(html.Substring(a, b - a)))) + "'";
+  }
+  // ---------- saved preferences ----------
+  // One small file, encrypted by Windows for this user. "Erase saved data" removes it.
+  static readonly string preferences = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "P2PScreenShare", "preferences.dat");
+  static readonly object preferencesLock = new object(); static Mutex claimed;
+
+  static string ReadBody(HttpListenerContext x, int limit) {
+    using (var body = new MemoryStream()) {
+      var b = new byte[4096]; int n;
+      while ((n = x.Request.InputStream.Read(b, 0, b.Length)) > 0) { body.Write(b, 0, n); if (body.Length > limit) throw new Exception("request too large"); }
+      return Encoding.UTF8.GetString(body.ToArray());
+    }
+  }
+  static string LoadPreferences() {
+    lock (preferencesLock) try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(preferences), null, DataProtectionScope.CurrentUser)); } catch { return ""; }
+  }
+  static void SavePreferences(string text) {
+    lock (preferencesLock) {
+      var folder = Path.GetDirectoryName(preferences);
+      if (text == "") { File.Delete(preferences); if (Directory.Exists(folder)) Directory.Delete(folder); return; }
+      Directory.CreateDirectory(folder);
+      File.WriteAllBytes(preferences, ProtectedData.Protect(Encoding.UTF8.GetBytes(text), null, DataProtectionScope.CurrentUser));
+    }
+  }
+  // Only one window at a time may act as the creator of a room. Windows frees the claim if the program ends.
+  static bool Claim(string room) {
+    lock (preferencesLock) {
+      if (claimed != null) { claimed.Dispose(); claimed = null; }
+      if (!System.Text.RegularExpressions.Regex.IsMatch(room, @"^[\w-]{24}\z")) return false;
+      bool isNew; var m = new Mutex(false, @"Local\P2PScreenShare-" + room, out isNew);
+      if (isNew) claimed = m; else m.Dispose();
+      return isNew;
+    }
   }
   // ---------- update ----------
   static volatile string newVersion = ""; static string newHash; static bool restart; static IntPtr job;
@@ -212,6 +257,47 @@ static class Room {
   [DllImport("kernel32.dll")] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr proc);
   [DllImport("kernel32.dll")] static extern bool TerminateJobObject(IntPtr job, uint code);
 
+  // ---------- our own icon and taskbar button, instead of the browser's ----------
+  delegate bool EachWindow(IntPtr window, IntPtr arg);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow each, IntPtr arg);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out int pid);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+  [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr LoadImageW(IntPtr module, IntPtr id, int kind, int width, int height, uint flags);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandleW(string name);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr window, uint message, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
+  [DllImport("shell32.dll", PreserveSig = false)] static extern void SHGetPropertyStoreForWindow(IntPtr window, ref Guid iid, out IPropertyStore store);
+
+  static void Identify(IntPtr window, string exePath) {
+    var iid = typeof(IPropertyStore).GUID; IPropertyStore store; SHGetPropertyStoreForWindow(window, ref iid, out store);
+    var values = new[] { "\"" + exePath + "\"", exePath + ",0", "P2P Screen Share", "P2PScreenShare" };   // relaunch command, icon, name and taskbar id
+    for (int i = 0; i < values.Length; i++) {
+      var key = new PropertyKey { Group = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), Id = i + 2 };
+      IntPtr text = Marshal.StringToCoTaskMemUni(values[i]), value = Marshal.AllocHGlobal(24);
+      try { for (int b = 0; b < 24; b++) Marshal.WriteByte(value, b, 0); Marshal.WriteInt16(value, 31); Marshal.WriteIntPtr(value, 8, text); store.SetValue(ref key, value); }
+      finally { Marshal.FreeHGlobal(value); Marshal.FreeCoTaskMem(text); }
+    }
+    store.Commit(); Marshal.FinalReleaseComObject(store);
+  }
+  static void KeepIcon(Process browser, string exePath) {
+    IntPtr module = GetModuleHandleW(null), id = new IntPtr(32512), old;
+    var icons = new[] { LoadImageW(module, id, 1, GetSystemMetrics(49), GetSystemMetrics(50), 0), LoadImageW(module, id, 1, GetSystemMetrics(11) * 2, GetSystemMetrics(12) * 2, 0) };   // small, big
+    var known = new HashSet<IntPtr>();
+    while (!browser.HasExited) {
+      EnumWindows(delegate(IntPtr window, IntPtr arg) {
+        int pid; GetWindowThreadProcessId(window, out pid);
+        if (pid != browser.Id || !IsWindowVisible(window)) return true;
+        try { if (known.Add(window)) Identify(window, exePath); } catch { }
+        for (int kind = 0; kind < 2; kind++) {   // the browser puts its own icon back when the page loads
+          SendMessageTimeoutW(window, 0x7F, new IntPtr(kind), IntPtr.Zero, 2, 500, out old);
+          if (icons[kind] != IntPtr.Zero && old != icons[kind]) SendMessageTimeoutW(window, 0x80, new IntPtr(kind), icons[kind], 2, 500, out old);
+        }
+        return true;
+      }, IntPtr.Zero);
+      Thread.Sleep(known.Count == 0 ? 50 : 1000);
+    }
+  }
+
   static bool IsPortuguese { get { return System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "pt"; } }
   static string FindBrowser() {
     foreach (var app in new[] { @"Microsoft\Edge\Application\msedge.exe", @"Google\Chrome\Application\chrome.exe" })
@@ -252,6 +338,9 @@ static class Room {
       var exe = FindBrowser();
       Serve();
       folder = Path.Combine(Path.GetTempPath(), "P2PScreenShare-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
+      // No account, sync, password, autofill or welcome prompts in this temporary profile.
+      var profile = Path.Combine(folder, Path.GetFileName(folder)); Directory.CreateDirectory(profile);
+      File.WriteAllText(Path.Combine(profile, "Preferences"), "{\"signin\":{\"allowed\":false,\"allowed_on_next_startup\":false},\"credentials_enable_service\":false,\"autofill\":{\"enabled\":false,\"profile_enabled\":false,\"credit_card_enabled\":false},\"translate\":{\"enabled\":false},\"browser\":{\"has_seen_welcome_page\":true}}");
       lockFile = new FileStream(Path.Combine(folder, "lock"), FileMode.Create, FileAccess.Write, FileShare.None);
       // If this program ends in any way, Windows closes the window with it.
       job = CreateJobObject(IntPtr.Zero, null);
@@ -260,8 +349,9 @@ static class Room {
       var p = Process.Start(new ProcessStartInfo(exe, "--app=" + origin + basePath + " --user-data-dir=\"" + folder + "\" --profile-directory=" + Path.GetFileName(folder) + " --window-size=1100,750 --no-first-run --no-default-browser-check"
         + " --disable-sync --disable-extensions --disable-background-mode --disable-background-networking --disable-component-update --do-not-de-elevate"
         + " --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows" // keeps streaming while minimized
-        + " --disable-features=Translate --autoplay-policy=no-user-gesture-required") { UseShellExecute = false, WorkingDirectory = Environment.SystemDirectory });
+        + " --disable-features=Translate,msImplicitSignin,CalculateNativeWinOcclusion,UseEcoQoSForBackgroundProcess --hide-crash-restore-bubble --autoplay-policy=no-user-gesture-required") { UseShellExecute = false, WorkingDirectory = Environment.SystemDirectory });
       AssignProcessToJobObject(job, p.Handle);
+      var icon = new Thread(delegate() { try { KeepIcon(p, exePath); } catch { } }); icon.IsBackground = true; icon.Start();
       p.WaitForExit();
     } catch (Exception e) { MessageBox.Show(e.GetBaseException().Message, "P2P Screen Share", MessageBoxButtons.OK, MessageBoxIcon.Error); }
     finally {
@@ -269,6 +359,7 @@ static class Room {
       if (lockFile != null) lockFile.Dispose();
       for (int i = 0; folder != null && i < 50 && !DeleteProfile(folder); i++) Thread.Sleep(200);
     }
+    if (claimed != null) claimed.Dispose();
     if (restart) Process.Start(new ProcessStartInfo(exePath) { UseShellExecute = false });
   }
 }
