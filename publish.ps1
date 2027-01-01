@@ -36,13 +36,20 @@ try {
   [IO.File]::WriteAllText($source, $code, $utf8)
   & "$PSScriptRoot\build.cmd"; if ($LASTEXITCODE) { throw 'The build failed.' }
   New-Item -ItemType Directory -Force dist | Out-Null
-  Copy-Item P2PScreenShare.exe dist\P2PScreenShare.exe -Force
+  Copy-Item P2PScreenShare.exe dist\P2PScreenShare.exe -Force   # name the update button downloads
+  Get-ChildItem dist -Filter 'P2PScreenShare-*.exe' | Remove-Item
+  Copy-Item P2PScreenShare.exe "dist\P2PScreenShare-$Version.exe"   # name people download
   $hash = (Get-FileHash dist\P2PScreenShare.exe -Algorithm SHA256).Hash.ToLower()
   $signature = $rsa.SignData([Text.Encoding]::ASCII.GetBytes("P2PScreenShare|$Version|$hash"), [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pss)
   $manifest = "$Version`n$hash`n$([Convert]::ToBase64String($signature))`n"
   [IO.File]::WriteAllText("$PSScriptRoot\dist\update.txt", $manifest)
   [IO.File]::WriteAllText("$PSScriptRoot\dist\atualizacao.txt", $manifest)   # name read by version 1.0.0
 } catch { [IO.File]::WriteAllText($source, $original, $utf8); throw }
+foreach ($file in 'README.md', 'README.en.md') {
+  if (-not (Test-Path $file)) { continue }
+  $text = [IO.File]::ReadAllText("$PSScriptRoot\$file")
+  [IO.File]::WriteAllText("$PSScriptRoot\$file", [regex]::Replace($text, 'P2PScreenShare(-\d+\.\d+\.\d+)?\.exe(?=\)\]\(|\?raw)', "P2PScreenShare-$Version.exe"))
+}
 Write-Host "Version $Version built and signed."
 if ($NoPush) { return }
 

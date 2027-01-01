@@ -4,7 +4,7 @@ Português · [English](README.en.md)
 
 **Compartilhe a tela do PC com os amigos direto de um computador para o outro (P2P).** Grátis, sem conta, sem instalar. Uma alternativa leve ao compartilhamento de tela do Discord, para jogar, estudar, trabalhar ou mostrar algo rápido.
 
-### [⬇ Baixar para Windows (P2PScreenShare.exe)](dist/P2PScreenShare.exe?raw=true)
+### [⬇ Baixar para Windows (P2PScreenShare-1.0.5.exe)](dist/P2PScreenShare-1.0.5.exe?raw=true)
 
 - **Sem cadastro:** não pede e-mail nem senha. Você escolhe um nome e cria a sala.
 - **Direto entre os PCs:** vídeo e som não passam por servidor nosso nem de terceiros, e vão criptografados.
@@ -63,4 +63,4 @@ Gostou? Deixe uma ⭐ para mais gente encontrar. Achou um problema? [Abra uma is
 
 ## Compilar e publicar
 
-O `build.cmd` gera o programa com o compilador que já vem no Windows. O `publish.cmd 1.0.5` compila, assina e envia uma versão nova. A chave privada de assinatura fica no PC de quem publica, fora do repositório. Se você fizer um fork, esvazie `PublicKey` e `Repository`, volte `AppVersion` para `0.0.0` em `P2PScreenShare.cs` e rode `publish.cmd 1.0.0 dono/repositorio`.
+O `build.cmd` gera o programa com o compilador que já vem no Windows. O `publish.cmd 1.0.6` compila, assina e envia uma versão nova. A chave privada de assinatura fica no PC de quem publica, fora do repositório. Se você fizer um fork, esvazie `PublicKey` e `Repository`, volte `AppVersion` para `0.0.0` em `P2PScreenShare.cs` e rode `publish.cmd 1.0.0 dono/repositorio`.

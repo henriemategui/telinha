@@ -42,7 +42,7 @@ public class Handler : IActivateHandler, IAgileObject {
 
 static class Room {
   // Filled in by publish.cmd
-  internal const string AppVersion = "1.0.4";
+  internal const string AppVersion = "1.0.5";
   const string Repository = "henriemategui/p2p-screen-share";      // owner/name on GitHub; empty = never checks for updates
   const string PublicKey = "<RSAKeyValue><Modulus>xEfjmEVO7x/KMmOGCtujA+r9FiF2xG+1Q95I3JPs8ztWv8+st3f+1pRKYBm5pZoNL8mxYCeUXrAWW7lc3/DinYyCH3MiMjvX2vekp46JRsYIoXKGGw78+TzrgzQ6qjbyUmCBWg81ailzn4fQK5pcGHYq1vxdO5RTrk3KTDmjIhs4ZBCtzAwPTF4I07t00CuSts2OSXHicmIaHECfCpcIa7HOajY/DRP5Zg58QO8+my8iWQXBHxziIRWpc+zTYSlnncp9b2IvjF3sBOEtkFTbqxYdUxljXq44BtbS0IMMSe70PIK4L+kE28b/SiVjlQhenBm7RAPaffnXpOEP7rka1sQxqijiCYZ+vCr4T2zvBA4iPgBP3BnADqhdso1GzloyCuVO5josmnmjRMVD3bbjde31eKT4Ez6/jlwINfRMeBZNIK9Yrxf525lO7sP1wC+1iVmBkL0rLoCGQCIQLY7rWBDgxhT1GY2yhqXUIbKywKP7cMPLW5h8t3Syh5A+fdoJ</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>";     // only accepts versions signed by the matching private key
   static readonly string UpdateUrl = Repository == "" ? "" : "https://raw.githubusercontent.com/" + Repository + "/main/dist/";
@@ -196,12 +196,12 @@ static class Room {
     }
   }
   // ---------- update ----------
-  static volatile string newVersion = ""; static string newHash; static bool restart; static IntPtr job;
+  static volatile string newVersion = ""; static string newHash, startNext; static bool restart; static IntPtr job;
   static readonly object updateLock = new object();
 
-  static byte[] Download(string file, int limit) {
+  static byte[] Download(string url, int limit, string accept = null) {
     ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-    var q = (HttpWebRequest)WebRequest.Create(UpdateUrl + file); q.AllowAutoRedirect = false; q.Timeout = q.ReadWriteTimeout = 15000; q.UserAgent = "P2PScreenShare";
+    var q = (HttpWebRequest)WebRequest.Create(url); q.AllowAutoRedirect = false; q.Timeout = q.ReadWriteTimeout = 15000; q.UserAgent = "P2PScreenShare"; q.Accept = accept;
     using (var resp = (HttpWebResponse)q.GetResponse()) using (var input = resp.GetResponseStream()) using (var output = new MemoryStream()) {
       if (resp.StatusCode != HttpStatusCode.OK) throw new Exception("unexpected response from GitHub");
       var b = new byte[65536]; int n;
@@ -209,9 +209,19 @@ static class Room {
       return output.ToArray();
     }
   }
+  // GitHub keeps serving old copies of a branch for about 5 minutes. The address of the newest commit has no old copies.
+  static volatile string files = UpdateUrl;
+  static void FindFiles() {
+    files = UpdateUrl;
+    try {
+      var commit = Encoding.ASCII.GetString(Download("https://api.github.com/repos/" + Repository + "/commits/main", 4096, "application/vnd.github.sha")).Trim();
+      if (System.Text.RegularExpressions.Regex.IsMatch(commit, @"^[0-9a-f]{40}\z")) files = UpdateUrl.Replace("/main/", "/" + commit + "/");
+    } catch { }   // too many questions from this network: use the branch
+  }
   // update.txt: version, SHA-256 of the .exe and a signature over both, one per line.
   static void CheckForUpdate() {
-    var l = Encoding.ASCII.GetString(Download("update.txt", 4096)).Replace("\r", "").Split('\n');
+    FindFiles();
+    var l = Encoding.ASCII.GetString(Download(files + "update.txt", 4096)).Replace("\r", "").Split('\n');
     if (l.Length < 3 || !System.Text.RegularExpressions.Regex.IsMatch(l[0], @"^\d{1,5}\.\d{1,5}\.\d{1,5}\z") || !System.Text.RegularExpressions.Regex.IsMatch(l[1], @"^[0-9a-f]{64}\z")) return;
     using (var rsa = new System.Security.Cryptography.RSACng()) {
       rsa.FromXmlString(PublicKey);
@@ -224,15 +234,23 @@ static class Room {
   static void Update() {
     lock (updateLock) {
       if (restart || newVersion == "") return;
-      var bytes = Download("P2PScreenShare.exe", 50000000);
+      var bytes = Download(files + "P2PScreenShare.exe", 50000000);
       using (var sha = System.Security.Cryptography.SHA256.Create())
         if (BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLower() != newHash) throw new InvalidDataException();
       string exePath = Assembly.GetExecutingAssembly().Location, newFile = exePath + ".new", oldFile = exePath + ".old";
       File.Delete(oldFile); File.WriteAllBytes(newFile, bytes);
       try { File.Move(exePath, oldFile); } catch { File.Delete(newFile); throw; }   // Windows allows renaming a running program
-      try { File.Move(newFile, exePath); } catch { File.Move(oldFile, exePath); File.Delete(newFile); throw; }
+      // A name with the version in it follows the version. Any other name stays as it is.
+      string folder = Path.GetDirectoryName(exePath), renamed = Path.Combine(folder, "P2PScreenShare-" + newVersion + ".exe");
+      startNext = System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(exePath), @"^P2PScreenShare-\d+\.\d+\.\d+\.exe\z") && !File.Exists(renamed) ? renamed : exePath;
+      try { File.Move(newFile, startNext); } catch { File.Move(oldFile, exePath); File.Delete(newFile); throw; }
       restart = true;
     }
+  }
+  static IEnumerable<string> Previous(string exePath) {
+    yield return exePath + ".old"; yield return exePath + ".velho";
+    foreach (var f in Directory.GetFiles(Path.GetDirectoryName(exePath), "P2PScreenShare-*.exe.old"))
+      if (System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f), @"^P2PScreenShare-\d+\.\d+\.\d+\.exe\.old\z")) yield return f;
   }
   static void Reply(HttpListenerContext x, int code, string text) {
     var b = Encoding.UTF8.GetBytes(text);
@@ -334,7 +352,7 @@ static class Room {
         if (System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(leftover), "^P2PScreenShare-[0-9a-f]{32}$")) DeleteProfile(leftover); // leftovers from a power cut
       using (var r = Assembly.GetExecutingAssembly().GetManifestResourceStream("index.html")) { page = new byte[r.Length]; r.Read(page, 0, page.Length); }
       var background = new Thread(delegate() {
-        foreach (var previous in new[] { exePath + ".old", exePath + ".velho" }) // the previous version may still be closing; 1.0.0 used the second name
+        foreach (var previous in Previous(exePath)) // the previous version may still be closing; 1.0.0 used the second name
           for (int i = 0; i < 50 && File.Exists(previous); i++) { try { File.Delete(previous); } catch { Thread.Sleep(200); } }
         while (UpdateUrl != "") { try { CheckForUpdate(); } catch { } Thread.Sleep(30 * 60 * 1000); }
       });
@@ -364,6 +382,6 @@ static class Room {
       for (int i = 0; folder != null && i < 50 && !DeleteProfile(folder); i++) Thread.Sleep(200);
     }
     if (claimed != null) claimed.Dispose();
-    if (restart) Process.Start(new ProcessStartInfo(exePath) { UseShellExecute = false });
+    if (restart) Process.Start(new ProcessStartInfo(startNext) { UseShellExecute = false });
   }
 }
