@@ -58,5 +58,5 @@ sealed unsafe partial class App {
   }
   // While I share a whole monitor, these windows stay out of the picture, and so out of my own screenshots. The person can turn that off.
   bool Whole { get { return share != null && current != null && current.Monitor; } }
-  void Shield() { int how = Whole && prefs.Shield ? 0x11 : 0; if (IsHandleCreated) SetWindowDisplayAffinity(Handle, how); if (floater != null) SetWindowDisplayAffinity(floater.Handle, how); }
+  void Shield() { int how = Whole && prefs.Shield ? 0x11 : 0; if (IsHandleCreated) SetWindowDisplayAffinity(Handle, how); if (floater != null) SetWindowDisplayAffinity(floater.Handle, how); if (settings != null) SetWindowDisplayAffinity(settings.Handle, how); }
 }

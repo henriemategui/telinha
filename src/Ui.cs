@@ -174,7 +174,7 @@ static class Motion {
 enum Kind { Main, Second, Quiet, Label, Person, Row, Tile, Check, Pill, Corner, Glass, GlassButton }
 unsafe class Soft : Control, IButtonControl {
   [DllImport("user32.dll")] static extern bool UpdateLayeredWindow(IntPtr w, IntPtr to, IntPtr at, int* size, IntPtr from, int* start, int key, int* blend, int flags); [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc); [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc); [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o); [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o); [DllImport("gdi32.dll")] static extern IntPtr CreateDIBSection(IntPtr dc, int* info, int use, out IntPtr bits, IntPtr s, int o);
-  public readonly Kind Kind; public readonly bool Float; string icon = "", note = ""; bool on, live; float hot, seen = 1; bool over, down, showing = true; protected bool cues; public string Letter = ""; public Color? Under; public float Size = 14; public int Weight = 400, Align = -1, Turn; public bool Wrap, Strong, Calm, Red; public Func<Color> Color2;
+  public readonly Kind Kind; public readonly bool Float; string icon = "", note = ""; bool on, live; float hot, seen = 1; protected float Lit { get { return down ? 1 : hot; } } bool over, down, showing = true; protected bool cues; public string Letter = ""; public Color? Under; public float Size = 14; public int Weight = 400, Align = -1, Turn; public bool Wrap, Strong, Calm, Red; public Func<Color> Color2;
   public string Icon { get { return icon; } set { if (icon != value) { icon = value; Redo(); } } } public string Note { get { return note; } set { if (note != value) { note = value; Redo(); } } }
   public bool On { get { return on; } set { if (on != value) { on = value; Redo(); if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.StateChange, -1); } } } public bool Live { get { return live; } set { if (live != value) { live = value; Redo(); } } }
   public static float Zoom = 1; public static int S(float v) { return (int)Math.Round(v * Zoom); } bool Plain { get { return Kind == Kind.Label || Kind == Kind.Pill || Kind == Kind.Corner || Kind == Kind.Glass; } }
@@ -272,10 +272,10 @@ sealed class SoftMenu : ToolStripProfessionalRenderer {
   [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr w, int what, ref int v, int n); static readonly bool rounds = Environment.OSVersion.Version.Build >= 22000; SoftMenu() { RoundedEdges = false; }
   protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e) { e.Graphics.Clear(Look.Sheet); } protected override void OnRenderImageMargin(ToolStripRenderEventArgs e) { } protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e) { if (!rounds || Look.Contrast) using (var p = new Pen(Look.Contrast ? Look.Ink : Look.Press)) e.Graphics.DrawRectangle(p, 0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1); }
   public sealed class Entry : ToolStripMenuItem {
-    readonly int shape; public string Glyph = "", Value = ""; public bool Danger, Live; public Skin Skin; public readonly string Label; static int S(float v) { return Soft.S(v); }
+    readonly int shape; public string Glyph = "", Value = "", Note = ""; public bool Danger, Live; public Skin Skin; public readonly string Label; static int S(float v) { return Soft.S(v); }
     public Entry(string label, int shape) : base(label.Replace("&", "&&")) { Label = label; this.shape = shape; Margin = Padding.Empty; Enabled = shape == 0; if (shape > 2) AccessibleRole = AccessibleRole.Separator; } public bool IsLine { get { return shape == 3; } } public int Common; public override Size GetPreferredSize(Size s) { return new Size(Common, High); }
-    public int High { get { return S(shape == 0 ? Skin != null ? 36 : 40 : shape == 1 ? 56 : shape == 2 ? 30 : shape == 3 ? 13 : 6); } }
-    public int Wide { get { float w = Draw.Measure(Label, S(shape == 2 ? 12 : 14), shape == 1 ? 600 : 400).Width; if (shape == 1) w = Math.Max(w, Draw.Measure(Value, S(12)).Width) + S(44); else if (shape == 0) w += (Glyph != "" || Skin != null ? S(30) : 0) + (Value != "" ? Draw.Measure(Value, S(13)).Width + S(28) : 0) + S(HasDropDownItems ? 22 : 34); return (int)w + S(40); } }
+    public int High { get { return S(shape == 0 ? Skin != null ? 36 : Note != "" ? 54 : 40 : shape == 1 ? 56 : shape == 2 ? 30 : shape == 3 ? 13 : 6); } }
+    public int Wide { get { float w = Draw.Measure(Label, S(shape == 2 ? 12 : 14), shape == 1 ? 600 : 400).Width; if (shape == 1) w = Math.Max(w, Draw.Measure(Value, S(12)).Width) + S(44); else if (shape == 0) w = Math.Max(w, Note == "" ? 0 : Draw.Measure(Note, S(12)).Width) + (Glyph != "" || Skin != null ? S(30) : 0) + (Value != "" ? Draw.Measure(Value, S(13)).Width + S(28) : 0) + S(HasDropDownItems ? 22 : 34); return (int)w + S(40); } }
     protected override void OnPaint(PaintEventArgs e) { var dc = e.Graphics.GetHdc(); try { Draw.Into(dc, Width, Height, Look.Sheet, Paint2); } finally { e.Graphics.ReleaseHdc(dc); } }
     void Paint2() {
       float w = Width, h = Height, x = S(18), right = w - S(18); if (shape == 4) return;
@@ -283,7 +283,7 @@ sealed class SoftMenu : ToolStripProfessionalRenderer {
       if (shape == 1) { float d = S(34), y = (h - d) / 2; Draw.Round(x, y, d, d, 99999, Live ? Look.Tint : Look.Soft); Draw.Text(Soft.Initial(Label), x, y, d, d, S(14), Live ? Look.OnTint : Look.Ink, 2); x += S(44); Draw.Text(Label, x, Value == "" ? 0 : S(8), right - x, Value == "" ? h : S(22), S(14), Look.Ink, 0, 600); Draw.Text(Value, x, S(28), right - x, S(18), S(12), Look.Mute); return; }
       bool hot = Selected || Pressed || HasDropDownItems && DropDown.Visible; var ink = hot ? Look.OnTint : Danger ? Look.Alert : Look.Ink; var dim = hot ? Look.OnTint : Look.Mute; if (hot) Draw.Round(S(6), S(1), w - S(12), h - S(2), S(10), Look.Tint); if (Skin != null) { float d = S(20), y = (h - d) / 2; Draw.Round(x - S(1), y, d, d, 99999, Look.Plain(Look.Dark ? Skin.DarkA : Skin.A)); if (Skin.Charm != Charm.None) Draw.Shape(Skin, x - S(1) + d / 2, h / 2, S(6), 0, Look.Plain(Look.Dark ? Skin.OnDarkA : Skin.OnA)); x += S(30); } if (Glyph != "") { Draw.Icon(Glyph, x, 0, S(18), h, S(16), ink); x += S(30); }
       if (HasDropDownItems) { Draw.Icon("\uE76C", right - S(10), 0, S(12), h, S(10), dim); right -= S(20); } else if (Checked) { float d = S(20); Draw.Round(right - d, (h - d) / 2, d, d, 99999, Look.Accent); Draw.Icon(Icons.Check, right - d, (h - d) / 2, d, d, S(11), Look.OnAccent); right -= S(28); }
-      if (Value != "") { float v = Draw.Measure(Value, S(13)).Width + 1; Draw.Text(Value, right - v, 0, v, h, S(13), dim, 1); right -= v + S(12); } Draw.Text(Label, x, 0, right - x, h, S(14), ink);
+      if (Value != "") { float v = Draw.Measure(Value, S(13)).Width + 1; Draw.Text(Value, right - v, 0, v, h, S(13), dim, 1); right -= v + S(12); } if (Note != "") { Draw.Text(Label, x, S(8), right - x, S(21), S(14), ink); Draw.Text(Note, x, S(28), right - x, S(18), S(12), dim); return; } Draw.Text(Label, x, 0, right - x, h, S(14), ink);
     }
   }
   static void Dress(ToolStripDropDownMenu m) { m.Renderer = new SoftMenu(); m.ShowImageMargin = m.ShowCheckMargin = false; m.BackColor = Look.Sheet; m.DropShadowEnabled = !rounds; m.HandleCreated += delegate { if (!rounds) return; int two = 2, line = Look.Press.R | Look.Press.G << 8 | Look.Press.B << 16; DwmSetWindowAttribute(m.Handle, 33, ref two, 4); DwmSetWindowAttribute(m.Handle, 34, ref line, 4); }; }
@@ -296,11 +296,14 @@ sealed class SoftMenu : ToolStripProfessionalRenderer {
   public static ContextMenuStrip Last;
 #endif
   // Opens above the button, lined up with its nearest edge.
-  public static ContextMenuStrip Open(Control at, params Entry[] items) { var m = new ContextMenuStrip(); Dress(m);
+  public static ContextMenuStrip Open(Control at, params Entry[] items) { var m = Made(at, items); bool end = at.Parent != null && at.Left + at.Width / 2 > at.Parent.ClientSize.Width * 0.6; m.Show(at, new Point(end ? at.Width : 0, -Soft.S(8)), end ? ToolStripDropDownDirection.AboveLeft : ToolStripDropDownDirection.AboveRight); return m; }
+  // Or right under it, like the choices of a settings line.
+  public static ContextMenuStrip Drop(Control at, params Entry[] items) { var m = Made(at, items); m.Show(at, new Point(at.Width, at.Height + Soft.S(2)), ToolStripDropDownDirection.BelowLeft); return m; }
+  static ContextMenuStrip Made(Control at, Entry[] items) { var m = new ContextMenuStrip(); Dress(m);
 #if TEST
     Last = m;
 #endif
-    Fill(m, items); m.Closed += delegate { if (at.IsHandleCreated) at.BeginInvoke(new Action(delegate { m.Dispose(); })); }; bool end = at.Parent != null && at.Left + at.Width / 2 > at.Parent.ClientSize.Width * 0.6; m.Show(at, new Point(end ? at.Width : 0, -Soft.S(8)), end ? ToolStripDropDownDirection.AboveLeft : ToolStripDropDownDirection.AboveRight); return m; }
+    Fill(m, items); m.Closed += delegate { if (at.IsHandleCreated) at.BeginInvoke(new Action(delegate { m.Dispose(); })); }; return m; }
 }
 // Small explanations when the mouse rests on something.
 sealed class SoftTip : ToolTip {

@@ -3,7 +3,7 @@
 <p align="center"><b>Share your screen with friends, straight from one PC to another (P2P).</b><br>Up to 60 FPS, with game sound, no account and no install.</p>
 <p align="center"><a href="README.md">Português</a> · English</p>
 
-### [⬇ Download for Windows (Telinha-2.4.4.exe)](dist/Telinha-2.4.4.exe?raw=true)
+### [⬇ Download for Windows (Telinha-2.5.0.exe)](dist/Telinha-2.5.0.exe?raw=true)
 
 Free · a single file under 1 MB · [got a virus warning?](#virus-warning)
 
@@ -38,7 +38,7 @@ A match of Elden Ring Nightreign as the viewer sees it, with the **Sakura** them
 
 **Sakura** petals, **Lavender** sparkles, **Mint** leaves, **Sky** clouds, **Strawberry** hearts, **Neon** lights and **Midnight** stars. Prefer it plain? There's **Honey**, **Peach** and **Graphite**.
 
-Change it on the start screen or with the **…** button in the room. Everyone sees the theme they picked, and the drawings can be turned off.
+Change it on the start screen or in **Settings** (⚙) in the room. Everyone sees the theme they picked, and the drawings can be turned off.
 
 **Custom image background:** in the theme menu, pick a picture from your PC (PNG or JPG) and adjust its position, size and blur. With a transparent background it stands wherever you like; any other picture fills the window. Each theme keeps its own, only on your PC.
 
@@ -52,7 +52,7 @@ Everyone needs Telinha: whoever shares and whoever watches.
 
 **1. Open the program**
 
-[Download the file](dist/Telinha-2.4.4.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
+[Download the file](dist/Telinha-2.5.0.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
 
 **2. Get into the same room**
 
@@ -90,17 +90,17 @@ Still stuck? [Open an issue](https://github.com/henriemategui/telinha/issues) sa
 ## All features
 
 - **Quality:** the sharer picks 720p, 1080p or original size, at 30 or 60 FPS, even while streaming.
-- **Sound:** leaves the Discord desktop app out by default. You can send the whole PC or **the sound of one window only**, from the sound button while choosing what to share or under **…**. Windows separates sound by program, so two windows of the same browser are heard together. Telinha's own sounds are never sent.
-- **Your own screen:** shows up in the room while you share. You can hide it with the **…** button.
+- **Sound:** leaves the Discord desktop app out by default. You can send everything, with Discord, or **the sound of one program only**. Choose under **Sound**, when you share or in **Settings**. Discord open in a browser counts as the browser, so its call is heard. Windows separates sound by program, so two windows of the same browser are heard together. Telinha's own sounds are never sent.
+- **Your own screen:** shows up in the room while you share. You can hide it in **Settings** (⚙).
 - **Switch without stopping:** the **Switch** button, next to **Stop sharing**, lets you pick another screen or window. Viewers stay connected.
 - **Audio only:** under **Share**, pick **Audio only**. Friends hear the sound and see just a drawing, never your screen. It uses far less internet.
 - **Volume:** each screen has its own. Turning one down or muting it leaves the others alone. Telinha remembers each person's volume and mute for next time.
-- **Camera:** shows next to the screens, at up to 720p. If the PC has more than one, pick it with the **…** button. It carries no sound: to talk, use your usual call. Only people on version 2.1 or newer see it.
-- **Out of screenshots (optional):** tick **Hide Telinha from screenshots** under the **…** button to keep Telinha's window out of the stream and of screenshots taken on your PC while you share a whole monitor. Off by default. This does not stop others from taking screenshots of what they receive.
+- **Camera:** shows next to the screens, at up to 720p. If the PC has more than one, pick it in **Settings** (⚙). It carries no sound: to talk, use your usual call. Only people on version 2.1 or newer see it.
+- **Out of screenshots (optional):** tick **Hide Telinha from screenshots** in **Settings** (⚙) to keep Telinha's window out of the stream and of screenshots taken on your PC while you share a whole monitor. Off by default. This does not stop others from taking screenshots of what they receive.
 - **Floating window:** watch a screen in a small window above your game or another program, without taking focus from it. Drag it to move, pull the edges to resize and double-click to return to the room. It does not show over games in exclusive full screen: use borderless window mode for those.
 - **Stop watching:** a screen you stop watching is no longer sent to you.
 - **Sound alerts:** short sounds when someone asks to join, joins, leaves, or starts or stops a screen or camera, and when you do the same. You can turn them off.
-- **Language:** Portuguese or English. It follows Windows, and you can change it on the start screen or with the **…** button, without leaving the room.
+- **Language:** Portuguese or English. It follows Windows, and you can change it on the start screen or in **Settings** (⚙), without leaving the room.
 - **Notification area:** hide the window in the tray. The room and your stream keep running.
 - **Updates:** when a new version is out, an **Update** button shows up. It downloads, restarts and returns to the same room. The program only accepts versions signed with the publisher's key.
 - **What stays on the PC:** your name, theme, preferences and last 5 rooms, in one file encrypted by Windows for your user (`%LOCALAPPDATA%\Telinha`). **Erase saved data**, under the version on the start screen, removes it all.

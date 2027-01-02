@@ -3,7 +3,7 @@
 <p align="center"><b>Compartilhar tela com os amigos, direto de um PC para o outro (P2P).</b><br>Até 60 FPS, com o som do jogo, sem conta e sem instalar.</p>
 <p align="center">Português · <a href="README.en.md">English</a></p>
 
-### [⬇ Baixar para Windows (Telinha-2.4.4.exe)](dist/Telinha-2.4.4.exe?raw=true)
+### [⬇ Baixar para Windows (Telinha-2.5.0.exe)](dist/Telinha-2.5.0.exe?raw=true)
 
 Grátis · um arquivo só, com menos de 1 MB · [apareceu um alerta de vírus?](#alerta-de-vírus)
 
@@ -36,7 +36,7 @@ Uma partida de Elden Ring Nightreign na tela de quem assiste, com o tema **Sakur
 
 Pétalas de **Sakura**, brilhos de **Lavanda**, folhas de **Menta**, nuvens de **Céu**, corações de **Morango**, as luzes de **Neon** e as estrelas de **Meia-noite**. Prefere algo liso? Tem **Mel**, **Pêssego** e **Grafite**.
 
-Troque na tela inicial ou no botão **…** da sala. Cada pessoa vê o tema que escolheu, e dá para desligar os enfeites.
+Troque na tela inicial ou nas **Configurações** (⚙) da sala. Cada pessoa vê o tema que escolheu, e dá para desligar os enfeites.
 
 **Imagem de fundo personalizada:** no menu de temas, escolha uma imagem do seu PC (PNG ou JPG) e ajuste a posição, o tamanho e o desfoque. Com fundo transparente, ela fica em pé onde você quiser; outra imagem preenche a janela. Cada tema guarda a sua, só no seu PC.
 
@@ -50,7 +50,7 @@ Todo mundo precisa da Telinha: quem mostra a tela e quem assiste.
 
 **1. Abra o programa**
 
-[Baixe o arquivo](dist/Telinha-2.4.4.exe?raw=true), coloque em uma pasta só dele e dê dois cliques. Se o Windows avisar que não conhece o programa, veja antes [como conferir o arquivo](#alerta-de-vírus).
+[Baixe o arquivo](dist/Telinha-2.5.0.exe?raw=true), coloque em uma pasta só dele e dê dois cliques. Se o Windows avisar que não conhece o programa, veja antes [como conferir o arquivo](#alerta-de-vírus).
 
 **2. Entre na mesma sala**
 
@@ -88,17 +88,17 @@ Não resolveu? [Abra uma issue](https://github.com/henriemategui/telinha/issues)
 ## Todos os recursos
 
 - **Qualidade:** quem compartilha escolhe 720p, 1080p ou o tamanho original, em 30 ou 60 FPS, mesmo durante a transmissão.
-- **Som:** sem o aplicativo do Discord por padrão. Dá para mandar o PC inteiro ou **só o som de uma janela**, no botão de som da tela de escolha ou no **…**. O Windows separa o som por programa, então duas janelas do mesmo navegador são ouvidas juntas. O som da própria Telinha nunca vai junto.
-- **Sua própria tela:** aparece na sala enquanto você compartilha. Dá para esconder no botão **…**.
+- **Som:** sem o aplicativo do Discord por padrão. Dá para mandar tudo, com o Discord, ou **só o som de um programa**. Escolha em **Som**, na hora de compartilhar ou nas **Configurações**. O Discord aberto no navegador conta como navegador, então a chamada dele vai. O Windows separa o som por programa, então duas janelas do mesmo navegador são ouvidas juntas. O som da própria Telinha nunca vai junto.
+- **Sua própria tela:** aparece na sala enquanto você compartilha. Dá para esconder nas **Configurações** (⚙).
 - **Trocar sem parar:** no botão **Trocar**, ao lado de **Parar de mostrar**, escolha outra tela ou janela. Quem assiste continua conectado.
 - **Só o áudio:** em **Compartilhar**, escolha **Somente o áudio**. Os amigos ouvem o som e veem só um desenho, nunca a sua tela. Gasta bem menos internet.
 - **Volume:** cada tela tem o seu. Abaixar ou silenciar uma não mexe nas outras. A Telinha lembra o volume e o mudo de cada pessoa para a próxima vez.
-- **Câmera:** aparece ao lado das telas, em até 720p. Com mais de uma no PC, escolha no botão **…**. Não leva som: para conversar, use a chamada de sempre. Só aparece para quem tem a versão 2.1 ou mais nova.
-- **Fora dos prints (opcional):** marque **Esconder a Telinha dos prints** no botão **…** para a janela da Telinha ficar fora da transmissão e dos prints feitos no seu PC enquanto você mostra o monitor inteiro. Vem desligado. Isso não impede que outras pessoas façam print do que recebem.
+- **Câmera:** aparece ao lado das telas, em até 720p. Com mais de uma no PC, escolha nas **Configurações** (⚙). Não leva som: para conversar, use a chamada de sempre. Só aparece para quem tem a versão 2.1 ou mais nova.
+- **Fora dos prints (opcional):** marque **Esconder a Telinha dos prints** nas **Configurações** (⚙) para a janela da Telinha ficar fora da transmissão e dos prints feitos no seu PC enquanto você mostra o monitor inteiro. Vem desligado. Isso não impede que outras pessoas façam print do que recebem.
 - **Janela flutuante:** assista a uma tela numa janela pequena, por cima do jogo ou de outro programa, sem tirar o foco dele. Arraste para mover, puxe as bordas para mudar o tamanho e dê dois cliques para voltar à sala. Não aparece por cima de jogos em tela cheia exclusiva: nesses, use o modo janela sem bordas.
 - **Parar de ver:** a tela que você para de ver deixa de ser enviada para você.
 - **Avisos sonoros:** sons curtos quando alguém pede para entrar, entra, sai, abre ou fecha uma tela ou câmera, e quando você faz o mesmo. Dá para desligar.
-- **Idioma:** português ou inglês. Segue o Windows, e dá para trocar na tela inicial ou no botão **…**, sem sair da sala.
+- **Idioma:** português ou inglês. Segue o Windows, e dá para trocar na tela inicial ou nas **Configurações** (⚙), sem sair da sala.
 - **Perto do relógio:** esconda a janela na bandeja. A sala e a sua transmissão continuam.
 - **Atualizações:** quando sai uma versão nova, aparece o botão **Atualizar**. Ele baixa, reinicia e volta para a mesma sala. O programa só aceita versões assinadas com a chave de quem publica.
 - **O que fica no PC:** seu nome, tema, preferências e as últimas 5 salas, num arquivo cifrado pelo Windows para o seu usuário (`%LOCALAPPDATA%\Telinha`). **Apagar dados salvos**, clicando na versão na tela inicial, remove tudo.
