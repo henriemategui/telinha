@@ -3,7 +3,7 @@
 <p align="center"><b>Share your screen with friends, straight from one PC to another (P2P).</b><br>Up to 60 FPS, with game sound, no account and no install.</p>
 <p align="center"><a href="README.md">Português</a> · English</p>
 
-### [⬇ Download for Windows (Telinha-2.4.3.exe)](dist/Telinha-2.4.3.exe?raw=true)
+### [⬇ Download for Windows (Telinha-2.4.4.exe)](dist/Telinha-2.4.4.exe?raw=true)
 
 Free · a single file under 1 MB · [got a virus warning?](#virus-warning)
 
@@ -52,7 +52,7 @@ Everyone needs Telinha: whoever shares and whoever watches.
 
 **1. Open the program**
 
-[Download the file](dist/Telinha-2.4.3.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
+[Download the file](dist/Telinha-2.4.4.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
 
 **2. Get into the same room**
 

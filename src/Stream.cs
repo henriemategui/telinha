@@ -19,7 +19,9 @@ sealed class Share : IDisposable {
   // My own picture, straight from the capture: nothing is encoded or sent for it. A still window sends one frame only, so the last one is kept.
   readonly object look = new object(); Action<IntPtr, int, int, int, int> mirror; IntPtr last; int lw, lh, pw, ph; public Gpu Gpu { get { return g; } } public void Mirror(Action<IntPtr, int, int, int, int> to) { lock (look) { mirror = to; if (to != null && last != IntPtr.Zero) to(last, lw, lh, pw, ph); } }
   Sending[] All() { lock (to) return to.ToArray(); } bool Watched { get { lock (to) return to.Count > 0; } }
-  public void Add(Link l) { Share next; Sending s = null; lock (to) { next = heir; if (next == null) { s = new Sending(l, max, Nudge) { Owner = this }; to.Add(s); } } if (next != null) { next.Add(l); return; } l.Closed += delegate { s.Owner.Drop(s); }; if (l.IsClosed) { s.Owner.Drop(s); s.Dispose(); } }
+  // From here on nothing is sent to anyone, whatever happens to the rest.
+  bool shut; public void Cut() { Sending[] l; lock (to) { shut = true; l = to.ToArray(); to.Clear(); } foreach (var s in l) s.Dispose(); }
+  public void Add(Link l) { Share next; Sending s = null; lock (to) { if (shut) return; next = heir; if (next == null) { s = new Sending(l, max, Nudge) { Owner = this }; to.Add(s); } } if (next != null) { next.Add(l); return; } l.Closed += delegate { s.Owner.Drop(s); }; if (l.IsClosed) { s.Owner.Drop(s); s.Dispose(); } }
   void Drop(Sending s) { lock (to) to.Remove(s); }
   void Take(Share old) { Sending[] l; lock (old.to) { l = old.to.ToArray(); old.to.Clear(); old.heir = this; } foreach (var s in l) { s.Aim(this, max, Nudge); lock (to) to.Add(s); if (s.Link.IsClosed) Drop(s); } Nudge(); }
   // Asks for a full frame. A still window may have sent its only frame before anyone was watching, so that one is used.
@@ -29,7 +31,16 @@ sealed class Share : IDisposable {
   public string Count() { return "captados " + captured + " descartados " + enc.Dropped + " codificados " + made; }
 #endif
   public string Describe(ref long last) { var l = All(); long n = l.Sum(s => s.Bytes), was = last; last = n; return ((n - was) * 8 / 1e6).ToString("0.0") + " Mbps, " + l.Count(s => s.Link.Connected) + Room.T(" assistindo", " watching") + ", " + enc.Name + (enc.Pieces > 0 ? " [" + enc.Pieces + "]" : ""); } public string Why { get { return enc.Why; } } public int Bits { get { return bits; } } public Sending First { get { return All().FirstOrDefault(); } }
-  public void Dispose() { if (stopped) return; stopped = true; if (Sound != null) Sound.Dispose(); tune.Dispose(); cap.Dispose(); enc.Dispose(); foreach (var s in All()) s.Dispose(); lock (look) { mirror = null; C.Free(ref last); } g.Dispose(); }
+  // Each part is closed even if another one fails.
+  public void Dispose() { if (stopped) return; stopped = true; Cut(); Close(delegate { if (Sound != null) Sound.Dispose(); }); Close(tune.Dispose); Close(cap.Dispose); Close(enc.Dispose); Close(delegate { lock (look) { mirror = null; C.Free(ref last); } }); Close(g.Dispose); }
+  static void Close(Action part) { try { part();
+#if TEST
+      if (Fail) throw new InvalidOperationException("teste");
+#endif
+    } catch (Exception e) { if (Room.Log != null) Room.Log(e); } }
+#if TEST
+  public static bool Fail;
+#endif
 }
 // Someone's screen: receive, decode, draw.
 sealed unsafe class Viewer : Control {
