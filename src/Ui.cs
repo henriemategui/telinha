@@ -1,20 +1,28 @@
 // How the app looks: colors, drawing (Direct2D and DirectWrite, both part of Windows) and its own controls.
 // Each control is a real Windows control, so the keyboard and screen readers work as usual.
-using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Imaging; using System.Globalization; using System.Linq; using System.Runtime.InteropServices; using System.Windows.Forms; using Microsoft.Win32;
+using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Imaging; using System.Globalization; using System.IO; using System.IO.Compression; using System.Linq; using System.Runtime.InteropServices; using System.Windows.Forms; using Microsoft.Win32;
 
-enum Charm { None, Petals, Sparkles, Leaves, Clouds, Hearts, Stars, Neon }
+enum Charm { None, Petals, Sparkles, Leaves, Clouds, Hearts, Stars, Neon, Own }
+// The numbers of the drawings go in theme files: add new ones before Own only together with a new kind of file.
 // One theme: the hue and strength of its grays, and the button color with its text, for light and for dark.
 sealed class Skin {
   readonly string name; public string Name { get { return Room.Again(name); } } public readonly Charm Charm; public readonly float Hue, Sat; public readonly int A, OnA, DarkA, OnDarkA; Skin(string n, Charm c, float h, float s, int a, int on, int da, int don) { name = n; Charm = c; Hue = h; Sat = s; A = a; OnA = on; DarkA = da; OnDarkA = don; }
+  // Themes that came in a file: they have their own place, drawing and, sometimes, a second color.
+  public int Slot = -1, Extra = -1, Sway = 2; public float[] Outline; public static readonly List<Skin> Mine = new List<Skin>(); public const int First = 100, Most = 60;
+  public static Skin Of(int slot) { return slot >= 0 && slot < All.Length ? All[slot] : Mine.FirstOrDefault(s => s.Slot == slot); }
+  public const float Strong = 0.6f; public Skin With(string n, float h, float s, int a, int on, int da, int don) { var k = Made(n, Charm, h, s, a, on, da, don); k.Extra = Extra; k.Sway = Sway; k.Outline = Outline; return k; }
+  // Colors from a file always end up readable: words on the button go black or white when the chosen color is too close.
+  public static Skin Made(string n, Charm c, float h, float s, int a, int on, int da, int don) { return new Skin(n, c, h, s, a, Legible(on, a), da, Legible(don, da)); }
+  static int Legible(int ink, int under) { return Ratio(ink, under) >= 4.5 ? ink : Ratio(0xffffff, under) >= Ratio(0, under) ? 0xffffff : 0; } static double Ratio(int a, int b) { double x = Light(a), y = Light(b); return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05); } static double Light(int c) { Func<int, double> f = v => { double k = (v & 255) / 255.0; return k <= 0.03928 ? k / 12.92 : Math.Pow((k + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c >> 16) + 0.7152 * f(c >> 8) + 0.0722 * f(c); }
   // The order is saved in the preferences: add new ones at the end.
   public static readonly Skin[] All = {
     new Skin(Room.T("Mel", "Honey"), Charm.None, 30, 0.3f, 0xf2bd66, 0x3a2508, 0xf2bd66, 0x3a2508), new Skin("Sakura", Charm.Petals, 345, 0.5f, 0xf29ab5, 0x45101f, 0xf29ab5, 0x45101f), new Skin(Room.T("Lavanda", "Lavender"), Charm.Sparkles, 265, 0.42f, 0xb9a2f0, 0x21104a, 0xb9a2f0, 0x21104a), new Skin(Room.T("Menta", "Mint"), Charm.Leaves, 155, 0.28f, 0x86d3b0, 0x0b3324, 0x86d3b0, 0x0b3324), new Skin(Room.T("Céu", "Sky"), Charm.Clouds, 210, 0.42f, 0x8fc4f2, 0x0a2c4a, 0x8fc4f2, 0x0a2c4a),
     new Skin(Room.T("Pêssego", "Peach"), Charm.None, 18, 0.5f, 0xf7a986, 0x451a08, 0xf7a986, 0x451a08), new Skin(Room.T("Morango", "Strawberry"), Charm.Hearts, 355, 0.5f, 0xcf3653, 0xffffff, 0xff8fa0, 0x470a17), new Skin(Room.T("Neon", "Neon"), Charm.Neon, 275, 0.55f, 0xc0158a, 0xffffff, 0xff6ac8, 0x3a0628), new Skin(Room.T("Meia-noite", "Midnight"), Charm.Stars, 228, 0.45f, 0x4a63c9, 0xffffff, 0x9db2ff, 0x101c4d), new Skin(Room.T("Grafite", "Graphite"), Charm.None, 0, 0, 0x2b2b2b, 0xffffff, 0xe8e8e8, 0x1a1a1a) };
 }
 static class Look {
-  public static Color Page, Sheet, Soft, Press, Ink, Mute, Accent, AccentHot, OnAccent, Tint, OnTint, Alert; public static bool Dark, Contrast; public static int Theme, Chosen; public static bool Charms = true; public static Skin Skin { get { return Skin.All[Chosen]; } }   // 0 follows Windows, 1 light, 2 dark
+  public static Color Page, Sheet, Soft, Press, Ink, Mute, Accent, AccentHot, OnAccent, Tint, OnTint, Alert; public static bool Dark, Contrast; public static int Theme, Chosen; public static bool Charms = true; public static Skin Skin { get { return Skin.Of(Chosen) ?? Skin.All[0]; } }   // 0 follows Windows, 1 light, 2 dark
   public static Color Plain(int c) { return H(c); } static Color H(int c) { return Color.FromArgb(255, c >> 16 & 255, c >> 8 & 255, c & 255); }
-  static Color Hsl(float h, float s, float l) { float a = s * Math.Min(l, 1 - l); Func<int, int> f = n => { float k = (n + h / 30) % 12; return (int)Math.Round(255 * (l - a * Math.Max(-1, Math.Min(1, Math.Min(k - 3, 9 - k))))); }; return Color.FromArgb(255, f(0), f(8), f(4)); }
+  public static Color Hsl(float h, float s, float l) { float a = s * Math.Min(l, 1 - l); Func<int, int> f = n => { float k = (n + h / 30) % 12; return (int)Math.Round(255 * (l - a * Math.Max(-1, Math.Min(1, Math.Min(k - 3, 9 - k))))); }; return Color.FromArgb(255, f(0), f(8), f(4)); }
   public static void Load() {
     Contrast = SystemInformation.HighContrast; Dark = Theme == 2; if (Theme == 0) try { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")) Dark = k != null && 0.Equals(k.GetValue("AppsUseLightTheme")); } catch (System.Security.SecurityException) { }
     if (Contrast) { Page = Sheet = Soft = SystemColors.Window; Press = Accent = AccentHot = Tint = SystemColors.Highlight; Ink = Mute = Alert = SystemColors.WindowText; OnAccent = OnTint = SystemColors.HighlightText; Dark = Page.GetBrightness() < 0.5; return; }
@@ -22,14 +30,98 @@ static class Look {
     else { Page = H(0xfaf6f2); Sheet = H(0xffffff); Soft = H(0xf0e9e3); Press = H(0xe4dad2); Ink = H(0x2e2723); Mute = H(0x6f635c); Accent = H(0xf2bd66); AccentHot = H(0xecae49); OnAccent = H(0x3a2508); Tint = H(0xfcecd0); OnTint = H(0x6b4410); Alert = H(0x9c3a1e); }
     if (Chosen == 0) return; var k2 = Skin; float h = k2.Hue, s = k2.Sat; Accent = H(Dark ? k2.DarkA : k2.A); OnAccent = H(Dark ? k2.OnDarkA : k2.OnA); AccentHot = OnAccent.GetBrightness() < 0.5 ? Mix(Accent, Color.White, 0.22f) : Mix(Accent, Color.Black, 0.14f); float ah = Accent.GetHue(), sat = Accent.GetSaturation();
     if (Dark) { Page = Hsl(h, s * 0.5f, 0.1f); Sheet = Hsl(h, s * 0.45f, 0.15f); Soft = Hsl(h, s * 0.4f, 0.21f); Press = Hsl(h, s * 0.38f, 0.27f); Ink = Hsl(h, s * 0.6f, 0.94f); Mute = Hsl(h, s * 0.35f, 0.71f); Tint = Hsl(ah, sat * 0.45f, 0.23f); OnTint = Hsl(ah, sat, 0.87f); }
-    else { Page = Hsl(h, s, 0.973f); Sheet = Color.White; Soft = Hsl(h, s * 0.8f, 0.93f); Press = Hsl(h, s * 0.7f, 0.875f); Ink = Hsl(h, s * 0.5f, 0.16f); Mute = Hsl(h, s * 0.35f, 0.38f); Tint = Hsl(ah, sat * 0.9f, 0.91f); OnTint = Hsl(ah, sat * 0.7f, 0.25f); }
+    else { Page = Hsl(h, s, 0.973f); Sheet = Color.White; Soft = Hsl(h, s * 0.8f, 0.93f); Press = Hsl(h, s * 0.7f, 0.875f); Ink = Hsl(h, s * 0.5f, 0.16f); Mute = Hsl(h, s * 0.35f, 0.36f); Tint = Hsl(ah, sat * 0.9f, 0.91f); OnTint = Hsl(ah, sat * 0.7f, 0.25f); }
   }
   public static Color Mix(Color a, Color b, float k) { return Color.FromArgb((int)(a.A + (b.A - a.A) * k), (int)(a.R + (b.R - a.R) * k), (int)(a.G + (b.G - a.G) * k), (int)(a.B + (b.B - a.B) * k)); }
 }
 static class Icons { public const string Copy = "\uE8C8", Sound = "\uE767", Silent = "\uE74F", Full = "\uE740", Small = "\uE73F", Invite = "\uE8FA", Share = "\uE7F4", Stop = "\uE71A", Close = "\uE8BB", Min = "\uE921", Max = "\uE922", Restore = "\uE923", Down = "\uE70D", Check = "\uE73E", More = "\uE712", Edit = "\uE70F", World = "\uE774", Pop = "\uE8A7", Dock = "\uE944", Camera = "\uE714";   /* all of these also exist on Windows 10 */
   public static string Volume(int level) { return level <= 0 ? Silent : level <= 33 ? "\uE993" : level <= 66 ? "\uE994" : "\uE995"; } }
 
+// A picture each person may put behind a theme. It is redrawn into our own file when chosen, stays on this PC and is never sent to anyone.
+static class Art {
+  static string folder; static Bitmap source; static int wide, high; public static int[] Pixels; public static int W, H, Turn; public static RectangleF At; public static bool Cut;   // Cut: the background is transparent, so the figure stands in the corner
+  public static bool On { get { return source != null && !Look.Contrast; } } static string FileOf(int skin) { return Path.Combine(folder, skin + ".png"); }
+  public static void Start(string home) { folder = Path.Combine(home, "art"); Skin.Mine.Clear(); if (Directory.Exists(folder)) for (int i = Skin.First; i < Skin.First + Skin.Most; i++) if (File.Exists(SkinOf(i))) { var t = Open(SkinOf(i)); if (t != null && t.Skin != null) { t.Skin.Slot = i; Skin.Mine.Add(t.Skin); } } if (Skin.Of(Look.Chosen) == null) Look.Chosen = 0; Load(); } static string SkinOf(int skin) { return Path.Combine(folder, skin + ".skin"); }
+  public static void Load() {
+    if (source != null) source.Dispose(); source = null; Pixels = null; Turn++; wide = high = 0; if (folder == null || !File.Exists(FileOf(Look.Chosen))) return;
+    try { source = Read(FileOf(Look.Chosen)); Cut = Clear(source); Recall(); } catch (Exception e) { if (!Bad(e)) throw; source = null; }
+  }
+  static bool Bad(Exception e) { return e is ArgumentException || e is IOException || e is UnauthorizedAccessException || e is OutOfMemoryException || e is ExternalException; }
+  // Never larger than it needs to be, always the same kind of pixels.
+  static Bitmap Read(string path) {
+    if (new FileInfo(path).Length > 40000000) throw new ArgumentException(); using (var m = new MemoryStream(File.ReadAllBytes(path))) using (var i = Image.FromStream(m, false, false)) {
+      if ((long)i.Width * i.Height > 80000000) throw new ArgumentException(); if (i.PropertyIdList.Contains(0x112)) { int o = i.GetPropertyItem(0x112).Value[0]; if (o == 3) i.RotateFlip(RotateFlipType.Rotate180FlipNone); else if (o == 6) i.RotateFlip(RotateFlipType.Rotate90FlipNone); else if (o == 8) i.RotateFlip(RotateFlipType.Rotate270FlipNone); }
+      float k = Math.Min(1, 1920f / Math.Max(i.Width, i.Height)); return Scale(i, Math.Max(1, (int)(i.Width * k)), Math.Max(1, (int)(i.Height * k)));
+    }
+  }
+  static Bitmap Scale(Image i, int w, int h) { var same = i as Bitmap; if (same != null && w == i.Width && h == i.Height) return Make(Copy(same), w, h); var b = new Bitmap(w, h, PixelFormat.Format32bppPArgb); using (var g = Graphics.FromImage(b)) using (var a = new ImageAttributes()) { a.SetWrapMode(System.Drawing.Drawing2D.WrapMode.TileFlipXY); g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality; g.DrawImage(i, new Rectangle(0, 0, w, h), 0, 0, i.Width, i.Height, GraphicsUnit.Pixel, a); } return b; }
+  static int[] Copy(Bitmap b) { var p = new int[b.Width * b.Height]; var d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb); try { for (int y = 0; y < b.Height; y++) Marshal.Copy(d.Scan0 + y * d.Stride, p, y * b.Width, b.Width); } finally { b.UnlockBits(d); } return p; }
+  static bool Clear(Bitmap b) { var p = Copy(b); int n = 0; foreach (int v in p) if ((uint)v >> 24 < 128) n++; return n > p.Length / 20; }
+  public static bool Put(string path) { try { using (var b = Read(path)) { Directory.CreateDirectory(folder); b.Save(FileOf(Look.Chosen), ImageFormat.Png); File.Delete(SetOf(Look.Chosen)); } Load(); return source != null; } catch (Exception e) { if (!Bad(e)) throw; return false; } }
+  public static void Drop() { try { File.Delete(FileOf(Look.Chosen)); File.Delete(SetOf(Look.Chosen)); } catch (IOException) { } catch (UnauthorizedAccessException) { } Load(); }
+  public static void Erase() { Skin.Mine.Clear(); try { if (Directory.Exists(folder)) foreach (var f in new[] { "*.png", "*.dat", "*.skin" }.SelectMany(p => Directory.GetFiles(folder, p))) File.Delete(f); Directory.Delete(folder); } catch (IOException) { } catch (UnauthorizedAccessException) { } Load(); }
+  // A theme in one file, to send to a friend: its name, colors, drawing, settings and the picture as plain points, squeezed.
+  // It comes from someone else, so nothing in it reaches the picture readers of Windows: only numbers, each checked against a limit.
+  public sealed class Gift { public Skin Skin; public bool Newer; public int[] Set; public int W, H; public int[] Points; }
+  static readonly byte[] sign = System.Text.Encoding.ASCII.GetBytes("TelinhaTheme2");
+  static void Write(Stream m, string name, Skin s, int[] set, int w, int h) {
+    Action<int> b = v => m.WriteByte((byte)v); Action<int> color = c => { b(c >> 16); b(c >> 8); b(c); }; var n = System.Text.Encoding.UTF8.GetBytes(name); m.Write(sign, 0, sign.Length); b(n.Length); m.Write(n, 0, n.Length); b((int)s.Hue >> 8); b((int)s.Hue); b((int)Math.Round(s.Sat * 100)); color(s.A); color(s.OnA); color(s.DarkA); color(s.OnDarkA); b(s.Extra >= 0 ? 1 : 0); color(Math.Max(0, s.Extra));
+    int k = s.Outline == null ? 0 : s.Outline.Length / 2; b((int)s.Charm); b(s.Sway); b(k >> 8); b(k); for (int i = 0; i < 2 * k; i++) b((int)Math.Round(s.Outline[i] * 100)); foreach (int v in set) b(v); b(w >> 8); b(w); b(h >> 8); b(h);
+  }
+  public static bool Export(string path) {
+    try { using (var m = new MemoryStream()) { int w = source == null ? 0 : source.Width, h = source == null ? 0 : source.Height; var name = Room.Clean(Path.GetFileNameWithoutExtension(path)); Write(m, name, Look.Skin, Set, w, h);
+      if (w > 0) { var p = Copy(source); var line = new byte[w * 4]; using (var z = new DeflateStream(m, CompressionLevel.Optimal, true)) for (int y = 0; y < h; y++) { for (int x = 0; x < w; x++) for (int c = 0; c < 4; c++) line[x * 4 + c] = (byte)((p[y * w + x] >> c * 8 & 255) - Guess(p, w, x, y, c)); z.Write(line, 0, line.Length); } } File.WriteAllBytes(path, m.ToArray()); return true; } } catch (Exception e) { if (!Bad(e)) throw; return false; }
+  }
+  // Points look like their neighbors, so only the difference is kept.
+  static int Guess(int[] p, int w, int x, int y, int c) { int i = y * w + x, s = c * 8, l = x > 0 ? p[i - 1] >> s & 255 : 0, u = y > 0 ? p[i - w] >> s & 255 : 0, o = x > 0 && y > 0 ? p[i - w - 1] >> s & 255 : 0, g = l + u - o, a = Math.Abs(g - l), b = Math.Abs(g - u), d = Math.Abs(g - o); return a <= b && a <= d ? l : b <= d ? u : o; }
+  // Nothing when it is not a theme of ours or any number is out of place.
+  public static Gift Open(string path) {
+    try { if (new FileInfo(path).Length > 40000000) return null; var f = File.ReadAllBytes(path); int at = sign.Length; if (f.Length < at + 40 || !f.Take(at - 1).SequenceEqual(sign.Take(at - 1))) return null; if (f[at - 1] != sign[at - 1]) return f[at - 1] > sign[at - 1] && f[at - 1] <= '9' ? new Gift { Newer = true } : null;
+      Func<int> b = () => { if (at >= f.Length) throw new InvalidDataException(); return f[at++]; }; Func<int> two = () => b() << 8 | b(); Func<int> color = () => b() << 16 | b() << 8 | b(); Func<int, int> upTo = m => { int v = b(); if (v > m) throw new InvalidDataException(); return v; };
+      int n = upTo(96); if (at + n > f.Length) return null; var name = Room.Clean(System.Text.Encoding.UTF8.GetString(f, at, n)); at += n; int hue = two(); if (hue > 360) return null; float sat = upTo(60) / 100f; int a1 = color(), a2 = color(), a3 = color(), a4 = color(); bool two2 = upTo(1) == 1; int extra = color(); var charm = (Charm)upTo((int)Charm.Own); int sway = upTo(2), k = two(); if (charm == Charm.Own ? k < 4 || k > 300 || k % 3 != 1 : k != 0) return null;
+      var skin = Skin.Made(name, charm, hue, sat, a1, a2, a3, a4); skin.Sway = sway; if (two2) skin.Extra = extra; if (k > 0) { skin.Outline = new float[2 * k]; for (int i = 0; i < 2 * k; i++) skin.Outline[i] = Math.Max(-1.2f, Math.Min(1.2f, (sbyte)b() / 100f)); }
+      var t = new Gift { Skin = skin, Set = new int[4] }; for (int i = 0; i < 4; i++) t.Set[i] = upTo(100); int w = t.W = two(), h = t.H = two(); if (w == 0 && h == 0) return f.Length == at ? t : null; if (w < 1 || h < 1 || w > 1920 || h > 1920) return null; var p = t.Points = new int[w * h]; var line = new byte[w * 4];
+      using (var z = new DeflateStream(new MemoryStream(f, at, f.Length - at), CompressionMode.Decompress)) for (int y = 0; y < h; y++) { for (int l = 0; l < line.Length; ) { int got = z.Read(line, l, line.Length - l); if (got <= 0) return null; l += got; }
+        for (int x = 0; x < w; x++) { int a = line[x * 4 + 3] + Guess(p, w, x, y, 3) & 255, v = a << 24; for (int c = 0; c < 3; c++) { int q = line[x * 4 + c] + Guess(p, w, x, y, c) & 255; if (q > a) return null; v |= q << c * 8; } p[y * w + x] = v; } } return t; } catch (InvalidDataException) { return null; } catch (IndexOutOfRangeException) { return null; /* how .NET itself refuses some damaged files */ } catch (Exception e) { if (!Bad(e)) throw; return null; }
+  }
+  // Joins the person's own themes, in the place of one with the same name. The picture becomes a file of our own. Returns its number, or -1.
+  public static int Keep(Gift t) {
+    var same = Skin.Mine.FirstOrDefault(s => s.Name == t.Skin.Name); int slot = same != null ? same.Slot : Enumerable.Range(Skin.First, Skin.Most).Where(i => Skin.Of(i) == null).DefaultIfEmpty(-1).First(); if (slot < 0) return -1;
+    try { Directory.CreateDirectory(folder); if (t.Points == null) File.Delete(FileOf(slot)); else using (var b = Make(t.Points, t.W, t.H)) b.Save(FileOf(slot), ImageFormat.Png); File.WriteAllBytes(SetOf(slot), t.Set.Select(v => (byte)v).ToArray()); using (var m = new MemoryStream()) { Write(m, t.Skin.Name, t.Skin, t.Set, 0, 0); File.WriteAllBytes(SkinOf(slot), m.ToArray()); } Skin.Mine.Remove(same); t.Skin.Slot = slot; Skin.Mine.Add(t.Skin); return slot; } catch (Exception e) { if (!Bad(e)) throw; return -1; }
+  }
+  // The theme in use, with its picture, as a new one of the person's own. Returns its number, or -1.
+  public static int Copy(string name) { var s = Look.Skin; string n = Room.Clean(name), full = n; for (int i = 2; Skin.Mine.Any(x => x.Name == n); i++) { var end = " " + i; n = Room.Clean(full.Length + end.Length > 24 ? full.Substring(0, 24 - end.Length) : full) + end; } return Keep(new Gift { Skin = s.With(n, s.Hue, s.Sat, s.A, s.OnA, s.DarkA, s.OnDarkA), Set = (int[])Set.Clone(), Points = source == null ? null : Copy(source), W = source == null ? 0 : source.Width, H = source == null ? 0 : source.Height }); }
+  public static bool SaveSkin(Skin s) { try { using (var m = new MemoryStream()) { Write(m, s.Name, s, Set, 0, 0); File.WriteAllBytes(SkinOf(s.Slot), m.ToArray()); } return true; } catch (Exception e) { if (!Bad(e)) throw; return false; } }
+  public static void Forget(Skin s) { Skin.Mine.Remove(s); foreach (var f in new[] { SkinOf(s.Slot), FileOf(s.Slot), SetOf(s.Slot) }) try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+  static Bitmap Make(int[] p, int w, int h) { var b = new Bitmap(w, h, PixelFormat.Format32bppPArgb); var d = b.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb); try { for (int y = 0; y < h; y++) Marshal.Copy(p, y * w, d.Scan0 + y * d.Stride, w); } finally { b.UnlockBits(d); } return b; }
+  // How each picture was left, from 0 to 100: across, down, size, blur.
+  public static readonly int[] Set = new int[4]; static string SetOf(int skin) { return Path.Combine(folder, skin + ".dat"); } public static void Usual() { Set[0] = Cut ? 100 : 50; Set[1] = Cut ? 100 : 25; Set[2] = Cut ? 50 : 0; Set[3] = 0; Moved(); }
+  static void Recall() { Usual(); try { if (!File.Exists(SetOf(Look.Chosen))) return; var b = File.ReadAllBytes(SetOf(Look.Chosen)); if (b.Length == 4) for (int i = 0; i < 4; i++) Set[i] = Math.Min((int)b[i], 100); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+  public static void Save() { if (source != null) try { File.WriteAllBytes(SetOf(Look.Chosen), Set.Select(v => (byte)v).ToArray()); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+  public static void Moved() { wide = high = 0; }
+  // Where it goes in a window of this size. A figure starts in the right corner; any other picture always fills the window.
+  static long made; public static void Fit(int w, int h, int bar) {
+    if (source == null || w < 1 || h < 1 || w == wide && h == high) return; wide = w; high = h; float k = Cut ? Math.Min(h * 0.72f / source.Height, w * 0.34f / source.Width) * (0.4f + Set[2] * 0.012f) : Math.Max((float)w / source.Width, (float)h / source.Height) * (1 + Set[2] * 0.02f), iw = source.Width * k, ih = source.Height * k, x = Set[0] / 100f, y = Set[1] / 100f;
+    At = Cut ? new RectangleF(bar / 2 + (w - bar / 2 * 2 - iw) * x, bar + (h - bar * 2.6f - ih) * y, iw, ih) : new RectangleF((w - iw) * x, (h - ih) * y, iw, ih);
+    // Blurred pictures are made small: nobody sees the difference and it is much faster.
+    float q = Math.Min(1, k), r = Set[3] * h * 0.0005f * q / k; if (r > 6) { q *= 6 / r; r = 6; } int box = Set[3] == 0 ? 0 : Math.Max(1, (int)Math.Round(r * 0.8f)), pad = Cut ? box * 3 : 0, bw = Math.Max(1, (int)(source.Width * q)), bh = Math.Max(1, (int)(source.Height * q)); float one = iw / bw * pad; var at = At; at.Inflate(one, ih / bh * pad); At = at;
+    long key = (long)bw << 32 | (uint)(bh << 8) | (uint)box; if (Pixels != null && key == made) return; made = key; using (var b = Scale(source, bw, bh)) { var p = Copy(b); W = bw + 2 * pad; H = bh + 2 * pad; if (pad > 0) { var n = new int[W * H]; for (int l = 0; l < bh; l++) Array.Copy(p, l * bw, n, (l + pad) * W + pad, bw); p = n; } if (box > 0) for (int pass = 0; pass < 3; pass++) { p = Smear(p, W, H, box); p = Smear(p, H, W, box); } Pixels = p; } Turn++;
+  }
+  // Averages each pixel with its neighbors in the line and turns the picture on its side, so doing it twice covers both directions.
+  static int[] Smear(int[] p, int w, int h, int r) {
+    var o = new int[p.Length]; int n = 2 * r + 1, last = w - 1; for (int y = 0; y < h; y++) { int s = y * w, a = 0, d = 0, g = 0, b = 0; for (int i = -r; i <= r; i++) { int v = p[s + Math.Max(0, Math.Min(last, i))]; a += v >> 24 & 255; d += v >> 16 & 255; g += v >> 8 & 255; b += v & 255; }
+      for (int x = 0; x < w; x++) { o[x * h + y] = a / n << 24 | d / n << 16 | g / n << 8 | b / n; int i = p[s + Math.Min(last, x + r + 1)], t = p[s + Math.Max(0, x - r)]; a += (i >> 24 & 255) - (t >> 24 & 255); d += (i >> 16 & 255) - (t >> 16 & 255); g += (i >> 8 & 255) - (t >> 8 & 255); b += (i & 255) - (t & 255); } } return o;
+  }
+}
 static unsafe class Draw {
+  delegate void Picture(IntPtr t, IntPtr bitmap, float* at, float seen, int smooth, IntPtr from); static IntPtr art; static int artTurn = -1;
+  // The chosen picture, seen from a control at x, y in the window.
+  public static void Behind(float x, float y) {
+    if (!Art.On || Art.Pixels == null) return; if (art == IntPtr.Zero || artTurn != Art.Turn) { C.Free(ref art); var p = stackalloc int[4]; p[0] = 87; p[1] = 1; p[2] = p[3] = 0; IntPtr b; fixed (int* q = Art.Pixels) C.Ok(C.Call(target, 4, (IntPtr)((long)Art.H << 32 | (uint)Art.W), (IntPtr)q, C.N(Art.W * 4), (IntPtr)p, (IntPtr)(&b)), "Picture"); art = b; artTurn = Art.Turn; }
+    var r = stackalloc float[4]; r[0] = Art.At.X - x; r[1] = Art.At.Y - y; r[2] = r[0] + Art.At.Width; r[3] = r[1] + Art.At.Height; Slot<Picture>(target, 26)(target, art, r, Art.Cut ? 1 : 0.75f, 1, IntPtr.Zero);
+  }
+  // Keeps words readable over the picture.
+  public static void Veil(Control c) { if (!Art.On || !(c.Parent is Form)) return; Behind(c.Left, c.Top); Round(0, 0, c.Width, c.Height, Soft.S(13), Color.FromArgb(228, Look.Page)); }
   [DllImport("d2d1.dll")] static extern int D2D1CreateFactory(int type, ref Guid iid, IntPtr options, out IntPtr f); [DllImport("dwrite.dll")] static extern int DWriteCreateFactory(int type, ref Guid iid, out IntPtr f);
   delegate int MakeFormat(IntPtr t, [MarshalAs(UnmanagedType.LPWStr)] string family, IntPtr fonts, int weight, int style, int stretch, float size, [MarshalAs(UnmanagedType.LPWStr)] string locale, out IntPtr r);
   delegate int MakeLayout(IntPtr t, [MarshalAs(UnmanagedType.LPWStr)] string s, int n, IntPtr format, float w, float h, out IntPtr r); delegate void Outline(IntPtr t, float* rect, IntPtr brush, float width, IntPtr style);
@@ -42,7 +134,7 @@ static unsafe class Draw {
     if (target == IntPtr.Zero) { var p = new Props { Type = 1, Format = 87, Alpha = 1 }; IntPtr t, b; C.Ok(C.Call(factory, 16, (IntPtr)(&p), (IntPtr)(&t)), "Target"); target = t; var c = stackalloc float[4]; C.Ok(C.Call(target, 8, (IntPtr)c, IntPtr.Zero, (IntPtr)(&b)), "Brush"); brush = b; C.Call(target, 34, C.N(2)); outline = Slot<Outline>(target, 18); }
   }
   // Draws into a Windows surface. Transparent surfaces start empty.
-  public static void Into(IntPtr dc, int w, int h, Color under, Action paint) { Ready(); var r = stackalloc int[4]; r[0] = r[1] = 0; r[2] = w; r[3] = h; C.Ok(C.Call(target, 57, dc, (IntPtr)r), "BindDC"); C.Call(target, 48); var c = stackalloc float[4]; Put(c, under); C.Call(target, 47, (IntPtr)c); try { paint(); } finally { if (C.Call(target, 49, IntPtr.Zero, IntPtr.Zero) < 0) { C.Free(ref brush); C.Free(ref target); } } }
+  public static void Into(IntPtr dc, int w, int h, Color under, Action paint) { Ready(); var r = stackalloc int[4]; r[0] = r[1] = 0; r[2] = w; r[3] = h; C.Ok(C.Call(target, 57, dc, (IntPtr)r), "BindDC"); C.Call(target, 48); var c = stackalloc float[4]; Put(c, under); C.Call(target, 47, (IntPtr)c); try { paint(); } finally { if (C.Call(target, 49, IntPtr.Zero, IntPtr.Zero) < 0) { C.Free(ref brush); C.Free(ref art); C.Free(ref target); } } }
   static void Put(float* c, Color x) { float a = x.A / 255f; c[0] = x.R / 255f; c[1] = x.G / 255f; c[2] = x.B / 255f; c[3] = a; } static void Use(Color x) { var c = stackalloc float[4]; Put(c, x); C.Call(brush, 8, (IntPtr)c); }
   public static void Round(float x, float y, float w, float h, float r, Color c) { if (c.A == 0) return; Use(c); var b = stackalloc float[6]; b[0] = x; b[1] = y; b[2] = x + w; b[3] = y + h; b[4] = b[5] = Math.Min(r, Math.Min(w, h) / 2); C.Call(target, 19, (IntPtr)b, brush); }
   public static void Ring(float x, float y, float w, float h, float r, float line, Color c) { Use(c); float k = line / 2; var b = stackalloc float[6]; b[0] = x + k; b[1] = y + k; b[2] = x + w - k; b[3] = y + h - k; b[4] = b[5] = Math.Max(0, Math.Min(r, Math.Min(w, h) / 2) - k); outline(target, b, brush, line, IntPtr.Zero); }
@@ -53,7 +145,7 @@ static unsafe class Draw {
   // align: 0 left, 1 right, 2 center. Always centered from top to bottom.
   public static void Text(string s, float x, float y, float w, float h, float size, Color c, int align = 0, int weight = 400, bool wrap = false, bool icon = false) { if (string.IsNullOrEmpty(s) || w <= 0) return; var f = Format(icon, size, weight, align, wrap); IntPtr l; C.Ok(makeLayout(write, s, s.Length, f, w, h, out l), "Text"); Use(c); long at; ((float*)&at)[0] = x; ((float*)&at)[1] = y; C.Call(target, 28, (IntPtr)at, l, brush, C.N(6)); Marshal.Release(l); }
   // Small drawings for the themes, made once: each is a closed curve in a square from -1 to 1.
-  delegate void Begin(IntPtr t, long at, int kind); static readonly Dictionary<Charm, IntPtr> shapes = new Dictionary<Charm, IntPtr>(); static long At(float x, float y) { long p; ((float*)&p)[0] = x; ((float*)&p)[1] = y; return p; }
+  delegate void Begin(IntPtr t, long at, int kind); static readonly Dictionary<object, IntPtr> shapes = new Dictionary<object, IntPtr>(); static long At(float x, float y) { long p; ((float*)&p)[0] = x; ((float*)&p)[1] = y; return p; }
   static float[] Curve(Charm c) {
     switch (c) {
       case Charm.Petals: return new[] { 0, 1f, -.75f, .55f, -.8f, -.45f, -.28f, -1f, -.16f, -.88f, -.06f, -.78f, 0, -.66f, .06f, -.78f, .16f, -.88f, .28f, -1f, .8f, -.45f, .75f, .55f, 0, 1f };
@@ -63,8 +155,8 @@ static unsafe class Draw {
       default: return new[] { 0, -1f, .1f, -.3f, .3f, -.1f, 1f, 0, .3f, .1f, .1f, .3f, 0, 1f, -.1f, .3f, -.3f, .1f, -1f, 0, -.3f, -.1f, -.1f, -.3f, 0, -1f };
     }
   }
-  public static void Shape(Charm c, float x, float y, float size, float turn, Color color) {
-    IntPtr g; if (!shapes.TryGetValue(c, out g)) { IntPtr s; C.Ok(C.Call(factory, 10, (IntPtr)(&g)), "Shape"); C.Ok(C.Call(g, 17, (IntPtr)(&s)), "Shape"); var p = Curve(c); Slot<Begin>(s, 5)(s, At(p[0], p[1]), 0); fixed (float* q = p) C.Call(s, 7, (IntPtr)(q + 2), C.N((p.Length - 2) / 6)); C.Call(s, 8, C.N(1)); C.Ok(C.Call(s, 9), "Shape"); Marshal.Release(s); shapes[c] = g; }
+  public static void Shape(Skin skin, float x, float y, float size, float turn, Color color) { object c = skin.Outline ?? (object)(skin.Charm == Charm.Neon || skin.Charm == Charm.Stars ? Charm.Sparkles : skin.Charm);
+    IntPtr g; if (!shapes.TryGetValue(c, out g)) { IntPtr s; C.Ok(C.Call(factory, 10, (IntPtr)(&g)), "Shape"); C.Ok(C.Call(g, 17, (IntPtr)(&s)), "Shape"); var p = skin.Outline ?? Curve((Charm)c); Slot<Begin>(s, 5)(s, At(p[0], p[1]), 0); fixed (float* q = p) C.Call(s, 7, (IntPtr)(q + 2), C.N((p.Length - 2) / 6)); C.Call(s, 8, C.N(1)); C.Ok(C.Call(s, 9), "Shape"); Marshal.Release(s); shapes[c] = g; }
     float a = (float)Math.Cos(turn) * size, b = (float)Math.Sin(turn) * size; var m = stackalloc float[6]; m[0] = a; m[1] = b; m[2] = -b; m[3] = a; m[4] = x; m[5] = y; C.Call(target, 30, (IntPtr)m); Use(color); C.Call(target, 23, g, brush, IntPtr.Zero); m[0] = m[3] = 1; m[1] = m[2] = m[4] = m[5] = 0; C.Call(target, 30, (IntPtr)m);
   }
   public static void Icon(string s, float x, float y, float w, float h, float size, Color c) { Text(s, x, y, w, h, size, c, 2, 400, false, true); }
@@ -110,7 +202,7 @@ unsafe class Soft : Control, IButtonControl {
   public Size Fit() { var t = Draw.Measure(Text, S(Size) * 1f, Weight); int w = (int)t.Width; if (Kind == Kind.Main || Kind == Kind.Second || Kind == Kind.Quiet) w += icon == "" ? S(Kind == Kind.Quiet ? 24 : 34) : Text == "" ? S(38) : S(Kind == Kind.Quiet ? 46 : 54); if (Kind == Kind.Check) w += S(32); if (note != "" && Kind == Kind.Quiet) w += S(18); if (Kind == Kind.Pill) w += S(32); return new Size(w, S(38)); }
   public void Redo() { if (!IsHandleCreated) return; if (Float) Push(); else Invalidate(); }
   protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Redo(); } protected override void OnResize(EventArgs e) { base.OnResize(e); if (Float) Redo(); } protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); if (Visible) Redo(); }
-  protected override void OnPaint(PaintEventArgs e) { if (Float || Width < 1 || Height < 1) return; cues = ShowFocusCues; var dc = e.Graphics.GetHdc(); try { Draw.Into(dc, Width, Height, Under ?? Look.Page, Paint2); } finally { e.Graphics.ReleaseHdc(dc); } base.OnPaint(e); }
+  protected override void OnPaint(PaintEventArgs e) { if (Float || Width < 1 || Height < 1) return; cues = ShowFocusCues; var dc = e.Graphics.GetHdc(); try { Draw.Into(dc, Width, Height, Under ?? Look.Page, delegate { if (Under == null) Draw.Veil(this); Paint2(); }); } finally { e.Graphics.ReleaseHdc(dc); } base.OnPaint(e); } protected override void OnMove(EventArgs e) { base.OnMove(e); if (!Float && Art.On) Invalidate(); }
   void Push() {
     int w = Width, h = Height; if (w < 1 || h < 1) return; cues = ShowFocusCues;   // asked before drawing: the first time, Windows answers by asking for a new drawing
     var dc = CreateCompatibleDC(IntPtr.Zero); IntPtr bits, bmp = IntPtr.Zero, old = IntPtr.Zero; var b = stackalloc int[11]; for (int i = 0; i < 11; i++) b[i] = 0; b[0] = 40; b[1] = w; b[2] = -h; b[3] = 1 | 32 << 16;
@@ -156,14 +248,15 @@ unsafe class Soft : Control, IButtonControl {
   protected override AccessibleObject CreateAccessibilityInstance() { return new Spoken(this); }
   sealed class Spoken : ControlAccessibleObject { readonly Soft s; public Spoken(Soft s) : base(s) { this.s = s; } public override AccessibleStates State { get { return base.State | (s.on ? AccessibleStates.Checked : 0) | (s.down ? AccessibleStates.Pressed : 0); } } public override string DefaultAction { get { return s.Plain ? null : Room.T("Pressionar", "Press"); } } public override void DoDefaultAction() { if (!s.Plain) s.PerformClick(); } public override string Value { get { return s is Slide ? ((Slide)s).Level + "%" : base.Value; } set { } } }
 }
-// The volume line, over the video.
+// A line to slide: the volume, over the video, and the picture settings, over a sheet.
 sealed class Slide : Soft {
   int level; public int Level { get { return level; } set { value = Math.Max(0, Math.Min(100, value)); if (level == value) return; level = value; Redo(); if (IsHandleCreated) AccessibilityNotifyClients(AccessibleEvents.ValueChange, -1); } } public event Action Moved = delegate { };
-  public Slide() : base(Kind.GlassButton, "", true) { AccessibleRole = AccessibleRole.Slider; } void To(int x) { int m = S(9); Level = (int)Math.Round((x - m) * 100.0 / Math.Max(1, Width - 2 * m)); Moved(); }
+  public Func<float, Color> Track;   // colors along the line, for choosing one
+  public Slide(bool over = true) : base(Kind.GlassButton, "", over) { AccessibleRole = AccessibleRole.Slider; } void To(int x) { int m = S(9); Level = (int)Math.Round((x - m) * 100.0 / Math.Max(1, Width - 2 * m)); Moved(); }
   protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left) To(e.X); } protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); if (e.Button == MouseButtons.Left) To(e.X); }
   protected override bool IsInputKey(Keys k) { return (k & Keys.KeyCode) >= Keys.Left && (k & Keys.KeyCode) <= Keys.Down || base.IsInputKey(k); }
   protected override void OnKeyDown(KeyEventArgs e) { int d = e.KeyCode == Keys.Right || e.KeyCode == Keys.Up ? 5 : e.KeyCode == Keys.Left || e.KeyCode == Keys.Down ? -5 : 0; if (d != 0) { Level += d; Moved(); e.Handled = true; } base.OnKeyDown(e); }
-  protected override void Paint2() { float m = S(9), y = Height / 2f, w = Width - 2 * m, x = w * level / 100f, t = S(4), d = S(14); Draw.Round(0, 0, Width, Height, 0, Color.FromArgb(1, 255, 255, 255)); Draw.Round(m, y - t / 2, w, t, t, Color.FromArgb(90, 255, 255, 255)); Draw.Round(m, y - t / 2, x, t, t, Color.White); Draw.Round(m + x - d / 2, y - d / 2, d, d, d, Look.Accent); if (Focused && cues) Draw.Ring(0, S(2), Width, Height - S(4), S(8), S(2), Color.White); }
+  protected override void Paint2() { float m = S(9), y = Height / 2f, w = Width - 2 * m, x = w * level / 100f, t = S(4), d = S(14); if (Track != null) { t = S(8); d = S(18); Draw.Round(m, y - t / 2, w, t, t, Track(0)); Draw.Round(m + w / 2, y - t / 2, w / 2, t, t, Track(1)); int n = (int)((w - t) / 2); for (int i = 0; i < n; i++) Draw.Round(m + t / 2 + i * 2, y - t / 2, 2, t, 0, Track((i + 0.5f) / n)); Draw.Round(m + x - d / 2, y - d / 2, d, d, d, Look.Ink); Draw.Round(m + x - d / 2 + S(2), y - d / 2 + S(2), d - 2 * S(2), d - 2 * S(2), d, Track(level / 100f)); if (Focused && cues) Draw.Ring(0, S(2), Width, Height - S(4), S(8), S(2), Look.Ink); return; } Draw.Round(0, 0, Width, Height, 0, Color.FromArgb(1, 255, 255, 255)); Draw.Round(m, y - t / 2, w, t, t, Float ? Color.FromArgb(90, 255, 255, 255) : Look.Press); Draw.Round(m, y - t / 2, x, t, t, Float ? Color.White : Look.Contrast ? Look.Ink : Look.Accent); Draw.Round(m + x - d / 2, y - d / 2, d, d, d, Look.Accent); if (Focused && cues) Draw.Ring(0, S(2), Width, Height - S(4), S(8), S(2), Float ? Color.White : Look.Ink); }
 }
 // A text field: Windows' own box, for accents, pasting and selection, on a soft background.
 sealed class Field : Control {
@@ -172,7 +265,7 @@ sealed class Field : Control {
   public void Translate() { var b = (Inner)Box; b.Hint = b.AccessibleName = Room.Again(b.Hint); Box.Invalidate(); }
   public void Restyle() { var old = Box.Font; Box.Font = new Font("Segoe UI", Soft.S(15), GraphicsUnit.Pixel); Box.BackColor = Look.Soft; Box.ForeColor = Look.Ink; OnLayout(null); Invalidate(); Box.Invalidate(); }
   protected override void OnLayout(LayoutEventArgs e) { if (e != null) base.OnLayout(e); if (Box != null) Box.SetBounds(Soft.S(14), (Height - Box.Height) / 2, Math.Max(10, Width - Soft.S(28)), Box.Height); }
-  protected override void OnMouseDown(MouseEventArgs e) { Box.Focus(); } protected override void OnPaint(PaintEventArgs e) { var dc = e.Graphics.GetHdc(); try { Draw.Into(dc, Width, Height, Look.Page, delegate { Draw.Round(0, 0, Width, Height, Soft.S(13), Look.Soft); if (Box.Focused || Look.Contrast) Draw.Ring(0, 0, Width, Height, Soft.S(13), Soft.S(2), Look.Contrast ? Look.Ink : Look.Accent); }); } finally { e.Graphics.ReleaseHdc(dc); } }
+  protected override void OnMouseDown(MouseEventArgs e) { Box.Focus(); } protected override void OnPaint(PaintEventArgs e) { var dc = e.Graphics.GetHdc(); try { Draw.Into(dc, Width, Height, Look.Page, delegate { Draw.Veil(this); Draw.Round(0, 0, Width, Height, Soft.S(13), Look.Soft); if (Box.Focused || Look.Contrast) Draw.Ring(0, 0, Width, Height, Soft.S(13), Soft.S(2), Look.Contrast ? Look.Ink : Look.Accent); }); } finally { e.Graphics.ReleaseHdc(dc); } }
 }
 // Menus in the app's look. Windows still runs them, so arrows, Escape and screen readers work as in any menu.
 sealed class SoftMenu : ToolStripProfessionalRenderer {
@@ -188,13 +281,15 @@ sealed class SoftMenu : ToolStripProfessionalRenderer {
       float w = Width, h = Height, x = S(18), right = w - S(18); if (shape == 4) return;
       if (shape == 3) { Draw.Round(S(18), h / 2, w - S(36), Math.Max(1, S(1)), 0, Look.Soft); return; } if (shape == 2) { Draw.Text(Label, x, S(4), w - S(36), h - S(4), S(12), Look.Mute); return; }
       if (shape == 1) { float d = S(34), y = (h - d) / 2; Draw.Round(x, y, d, d, 99999, Live ? Look.Tint : Look.Soft); Draw.Text(Soft.Initial(Label), x, y, d, d, S(14), Live ? Look.OnTint : Look.Ink, 2); x += S(44); Draw.Text(Label, x, Value == "" ? 0 : S(8), right - x, Value == "" ? h : S(22), S(14), Look.Ink, 0, 600); Draw.Text(Value, x, S(28), right - x, S(18), S(12), Look.Mute); return; }
-      bool hot = Selected || Pressed || HasDropDownItems && DropDown.Visible; var ink = hot ? Look.OnTint : Danger ? Look.Alert : Look.Ink; var dim = hot ? Look.OnTint : Look.Mute; if (hot) Draw.Round(S(6), S(1), w - S(12), h - S(2), S(10), Look.Tint); if (Skin != null) { float d = S(20), y = (h - d) / 2; Draw.Round(x - S(1), y, d, d, 99999, Look.Plain(Look.Dark ? Skin.DarkA : Skin.A)); if (Skin.Charm != Charm.None) Draw.Shape(Skin.Charm == Charm.Neon || Skin.Charm == Charm.Stars ? Charm.Sparkles : Skin.Charm, x - S(1) + d / 2, h / 2, S(6), 0, Look.Plain(Look.Dark ? Skin.OnDarkA : Skin.OnA)); x += S(30); } if (Glyph != "") { Draw.Icon(Glyph, x, 0, S(18), h, S(16), ink); x += S(30); }
+      bool hot = Selected || Pressed || HasDropDownItems && DropDown.Visible; var ink = hot ? Look.OnTint : Danger ? Look.Alert : Look.Ink; var dim = hot ? Look.OnTint : Look.Mute; if (hot) Draw.Round(S(6), S(1), w - S(12), h - S(2), S(10), Look.Tint); if (Skin != null) { float d = S(20), y = (h - d) / 2; Draw.Round(x - S(1), y, d, d, 99999, Look.Plain(Look.Dark ? Skin.DarkA : Skin.A)); if (Skin.Charm != Charm.None) Draw.Shape(Skin, x - S(1) + d / 2, h / 2, S(6), 0, Look.Plain(Look.Dark ? Skin.OnDarkA : Skin.OnA)); x += S(30); } if (Glyph != "") { Draw.Icon(Glyph, x, 0, S(18), h, S(16), ink); x += S(30); }
       if (HasDropDownItems) { Draw.Icon("\uE76C", right - S(10), 0, S(12), h, S(10), dim); right -= S(20); } else if (Checked) { float d = S(20); Draw.Round(right - d, (h - d) / 2, d, d, 99999, Look.Accent); Draw.Icon(Icons.Check, right - d, (h - d) / 2, d, d, S(11), Look.OnAccent); right -= S(28); }
       if (Value != "") { float v = Draw.Measure(Value, S(13)).Width + 1; Draw.Text(Value, right - v, 0, v, h, S(13), dim, 1); right -= v + S(12); } Draw.Text(Label, x, 0, right - x, h, S(14), ink);
     }
   }
   static void Dress(ToolStripDropDownMenu m) { m.Renderer = new SoftMenu(); m.ShowImageMargin = m.ShowCheckMargin = false; m.BackColor = Look.Sheet; m.DropShadowEnabled = !rounds; m.HandleCreated += delegate { if (!rounds) return; int two = 2, line = Look.Press.R | Look.Press.G << 8 | Look.Press.B << 16; DwmSetWindowAttribute(m.Handle, 33, ref two, 4); DwmSetWindowAttribute(m.Handle, 34, ref line, 4); }; }
   static void Fill(ToolStripDropDownMenu m, Entry[] items) { int w = Math.Min(Soft.S(360), Math.Max(Soft.S(190), items.Max(i => i.Wide))); var l = items.ToList(); l.Insert(0, new Entry("", 4)); l.Add(new Entry("", 4)); foreach (var i in l) i.Common = w; m.MinimumSize = new Size(w, 0); m.Items.AddRange(l.ToArray()); }
+  // A sheet with controls instead of choices. It closes like a menu does.
+  public static ToolStripDropDown Sheet(Control on, Point at, Control inside) { var m = new ToolStripDropDownMenu(); Dress(m); m.Padding = Padding.Empty; m.Items.Add(new ToolStripControlHost(inside) { Margin = Padding.Empty, Padding = Padding.Empty, AutoSize = false, Size = inside.Size }); m.Closed += (o, e) => { var f = on.FindForm(); if (f != null && e.CloseReason != ToolStripDropDownCloseReason.AppFocusChange) f.Activate(); /* or the next menu would close by itself */ if (on.IsHandleCreated) on.BeginInvoke(new Action(delegate { m.Dispose(); })); }; m.Show(on, at, ToolStripDropDownDirection.AboveRight); return m; }
   public static Entry Item(string text, Action a, bool check = false, string glyph = "") { var i = new Entry(text, 0) { Checked = check, Glyph = glyph }; i.Click += delegate { a(); }; return i; } public static Entry Title(string text) { return new Entry(text, 2); } public static Entry Line() { return new Entry("", 3); } public static Entry Head(string name, string note, bool live) { return new Entry(name, 1) { Value = note, Live = live }; }
   public static Entry Group(string text, string value, string glyph, params Entry[] items) { var i = new Entry(text, 0) { Value = value, Glyph = glyph }; var d = (ToolStripDropDownMenu)i.DropDown; Dress(d); Fill(d, items); return i; }
 #if TEST

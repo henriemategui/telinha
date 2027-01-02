@@ -40,7 +40,7 @@ sealed unsafe class Encoder : IDisposable {
     char* n; int len; if (C.Call(activate, 13, C.Id("314ffbae-5b41-4c95-9c19-4e7d586face3"), (IntPtr)(&n), (IntPtr)(&len)) >= 0) { Name = new string(n); Marshal.FreeCoTaskMem((IntPtr)n); }
     C.Ok(C.Call(mft, 8, (IntPtr)(&at)), "GetAttributes"); Mf.U32(at, "e5666d6b-3422-4eb6-a421-da7db1f8e207", 1); Mf.U32(at, Mf.LowLatency, 1); Marshal.Release(at);
     C.Ok(C.Call(mft, 23, C.N(2), manager), "SetD3DManager"); codec = C.Query(mft, "901db4c7-31ce-41a2-85dc-8fa0bf41b8da");
-    Set("1c0608e9-370c-4710-8a58-cb6181c42423", 0); Set("f7222374-2144-4815-b550-a37f8e12ee52", (uint)bits); Set("95f31b26-95a4-41aa-9303-246a7fc6eef1", 0xffffff); SetBool(Mf.LowLatency, true);
+    Set("1c0608e9-370c-4710-8a58-cb6181c42423", 0); Set("f7222374-2144-4815-b550-a37f8e12ee52", (uint)bits); Set("95f31b26-95a4-41aa-9303-246a7fc6eef1", 0xffffff); SetBool(Mf.LowLatency, true); Set("e9e782ef-5f18-44c9-a90b-e9c3c2c17b0b", 2); Set("92f51df3-07a5-4172-aefe-c69ca3b60e35", (uint)(H + 15) / 16);   // one slice for the whole picture, where the card lets us choose
     var t = Mf.Type(Mf.H264, W, H, fps); Mf.U32(t, Mf.Bits, (uint)bits); Mf.U32(t, Mf.Profile, 100); int hr = C.Call(mft, 16, IntPtr.Zero, t, IntPtr.Zero); Marshal.Release(t); C.Ok(hr, "SetOutputType");
     t = Mf.Type(Mf.Nv12, W, H, fps); hr = C.Call(mft, 15, IntPtr.Zero, t, IntPtr.Zero); Marshal.Release(t); C.Ok(hr, "SetInputType");
     events = C.Query(mft, "2cd0bd52-bcd5-4b89-b62c-eadc0c031e7d"); C.Ok(C.Call(mft, 23, C.N(0x10000000), IntPtr.Zero), "Begin"); C.Ok(C.Call(mft, 23, C.N(0x10000003), IntPtr.Zero), "Start");
@@ -72,18 +72,35 @@ sealed unsafe class Encoder : IDisposable {
       if (type == 602) {
         o[0] = o[1] = o[2] = o[3] = 0; uint status; int hr = C.Call(mft, 25, IntPtr.Zero, C.N(1), (IntPtr)o, (IntPtr)(&status)); if (o[3] != 0) Marshal.Release((IntPtr)o[3]);
         if (hr < 0) { if (hr == unchecked((int)0xC00D6D61)) { IntPtr t; if (C.Call(mft, 14, IntPtr.Zero, IntPtr.Zero, (IntPtr)(&t)) >= 0) { C.Call(mft, 16, IntPtr.Zero, t, IntPtr.Zero); Marshal.Release(t); } } continue; }
-        var data = Mf.Bytes((IntPtr)o[1]); Marshal.Release((IntPtr)o[1]); long stamp; lock (stamps) stamp = stamps.Count > 0 ? stamps.Dequeue() : Clock.Now;
-        bool key, sps; Scan(data, out key, out sps); if (key && !sps) { if (header == null) header = ReadHeader(); var j = new byte[header.Length + data.Length]; header.CopyTo(j, 0); data.CopyTo(j, header.Length); data = j; }
-        Output(data, key, stamp);
+        var data = Mf.Bytes((IntPtr)o[1]); Marshal.Release((IntPtr)o[1]);
+        Take(data);
       }
     } } catch (Exception e) { Console.Error.WriteLine("encoder: " + e.Message); }
   }
+  // Some cards hand out one picture in several pieces. Sent apart, each would pass for a whole picture and most of the screen would go black,
+  // so they are joined here. A piece belongs to the picture before it unless it starts at the top.
+  readonly object join = new object(); byte[] whole, ahead; bool wholeKey, apart; long wholeAt; Timer flush; public int Pieces;
+  void Take(byte[] d) {
+    bool key, sps, any, top, again = false; Scan(d, out key, out sps, out any, out top);
+    lock (join) {
+      if (!any) { ahead = Join(ahead, d); return; }   // settings that came on their own go with the next picture
+      if (!top) { Pieces++; if (whole != null) { whole = Join(whole, d); flush.Change(30, Timeout.Infinite); } else again = true; apart = true; }
+      else {
+        Flush(); long stamp; lock (stamps) stamp = stamps.Count > 0 ? stamps.Dequeue() : Clock.Now; if (ahead != null) { d = Join(ahead, d); ahead = null; Scan(d, out key, out sps, out any, out top); }
+        if (key && !sps) { if (header == null) header = ReadHeader(); d = Join(header, d); }
+        if (!apart) Output(d, key, stamp); else { whole = d; wholeKey = key; wholeAt = stamp; if (flush == null) flush = new Timer(delegate { lock (join) Flush(); }); flush.Change(30, Timeout.Infinite); }
+      }
+    }
+    if (again) Key();   // the start of that picture is already gone: make a new one
+  }
+  void Flush() { if (whole == null) return; var d = whole; whole = null; if (!stop) Output(d, wholeKey, wholeAt); }
+  static byte[] Join(byte[] a, byte[] b) { if (a == null) return b; var j = new byte[a.Length + b.Length]; a.CopyTo(j, 0); b.CopyTo(j, a.Length); return j; }
   byte[] ReadHeader() { IntPtr t; int n; C.Ok(C.Call(mft, 18, IntPtr.Zero, (IntPtr)(&t)), "GetOutputCurrentType"); try { if (C.Call(t, 14, C.Id(Mf.Header), (IntPtr)(&n)) < 0) return new byte[0]; var r = new byte[n]; fixed (byte* p = r) C.Call(t, 15, C.Id(Mf.Header), (IntPtr)p, C.N(n), IntPtr.Zero); return r; } finally { Marshal.Release(t); } }
-  static void Scan(byte[] d, out bool key, out bool sps) { key = sps = false; for (int i = 0; i + 3 < d.Length && i < 4096; i++) if (d[i] == 0 && d[i + 1] == 0 && d[i + 2] == 1) { int k = d[i + 3] & 31; if (k == 5) key = true; if (k == 7) sps = true; if (k == 1 || k == 5) return; } }
+  static void Scan(byte[] d, out bool key, out bool sps, out bool any, out bool top) { key = sps = any = top = false; for (int i = 0; i + 4 < d.Length; i++) if (d[i] == 0 && d[i + 1] == 0 && d[i + 2] == 1) { int k = d[i + 3] & 31; if (k == 5) key = true; if (k == 7) sps = true; if (k == 1 || k == 5) { any = true; top = (d[i + 4] & 0x80) != 0; return; } } }
   void Close() { C.Free(ref codec); C.Free(ref events); if (mft != IntPtr.Zero) { var sd = IntPtr.Zero; Guid g1 = new Guid("97ec2ea4-0e42-4937-97ac-9d6d328824e1"); if (Marshal.QueryInterface(mft, ref g1, out sd) >= 0) { C.Call(sd, 3); Marshal.Release(sd); } } C.Free(ref mft); }
   public void Dispose() {
     lock (gate) { if (stop) return; stop = true; } var sd = IntPtr.Zero; Guid g1 = new Guid("97ec2ea4-0e42-4937-97ac-9d6d328824e1"); if (Marshal.QueryInterface(mft, ref g1, out sd) >= 0) { C.Call(sd, 3); Marshal.Release(sd); }   // IMFShutdown ends the event queue
-    pump.Join(1500); C.Free(ref codec); C.Free(ref events); C.Free(ref mft); if (conv != null) conv.Dispose(); for (int i = 0; i < pool.Length; i++) C.Free(ref pool[i]); var m = manager; C.Free(ref m);
+    pump.Join(1500); lock (join) { whole = null; if (flush != null) flush.Dispose(); } C.Free(ref codec); C.Free(ref events); C.Free(ref mft); if (conv != null) conv.Dispose(); for (int i = 0; i < pool.Length; i++) C.Free(ref pool[i]); var m = manager; C.Free(ref m);
   }
 }
 // Windows' own H.264 decoder, on the graphics card.

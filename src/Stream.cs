@@ -28,7 +28,7 @@ sealed class Share : IDisposable {
 #if TEST
   public string Count() { return "captados " + captured + " descartados " + enc.Dropped + " codificados " + made; }
 #endif
-  public string Describe(ref long last) { var l = All(); long n = l.Sum(s => s.Bytes), was = last; last = n; return ((n - was) * 8 / 1e6).ToString("0.0") + " Mbps, " + l.Count(s => s.Link.Connected) + Room.T(" assistindo", " watching"); } public int Bits { get { return bits; } } public Sending First { get { return All().FirstOrDefault(); } }
+  public string Describe(ref long last) { var l = All(); long n = l.Sum(s => s.Bytes), was = last; last = n; return ((n - was) * 8 / 1e6).ToString("0.0") + " Mbps, " + l.Count(s => s.Link.Connected) + Room.T(" assistindo", " watching") + ", " + enc.Name + (enc.Pieces > 0 ? " [" + enc.Pieces + "]" : ""); } public int Bits { get { return bits; } } public Sending First { get { return All().FirstOrDefault(); } }
   public void Dispose() { if (stopped) return; stopped = true; if (Sound != null) Sound.Dispose(); tune.Dispose(); cap.Dispose(); enc.Dispose(); foreach (var s in All()) s.Dispose(); lock (look) { mirror = null; C.Free(ref last); } g.Dispose(); }
 }
 // Someone's screen: receive, decode, draw.
