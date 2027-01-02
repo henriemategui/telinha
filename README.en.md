@@ -3,7 +3,7 @@
 <p align="center"><b>Share your screen with friends, straight from one PC to another (P2P).</b><br>Up to 60 FPS, with game sound, no account and no install.</p>
 <p align="center"><a href="README.md">Português</a> · English</p>
 
-### [⬇ Download for Windows (Telinha-2.3.0.exe)](dist/Telinha-2.3.0.exe?raw=true)
+### [⬇ Download for Windows (Telinha-2.3.1.exe)](dist/Telinha-2.3.1.exe?raw=true)
 
 Free · a single file under 1 MB · [got a virus warning?](#virus-warning)
 
@@ -46,7 +46,7 @@ Everyone needs Telinha: whoever shares and whoever watches.
 
 **1. Open the program**
 
-[Download the file](dist/Telinha-2.3.0.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
+[Download the file](dist/Telinha-2.3.1.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
 
 **2. Get into the same room**
 
@@ -88,7 +88,7 @@ Still stuck? [Open an issue](https://github.com/henriemategui/telinha/issues) sa
 - **Your own screen:** shows up in the room while you share. You can hide it with the **…** button.
 - **Switch without stopping:** the **Switch** button, next to **Stop sharing**, lets you pick another screen or window. Viewers stay connected.
 - **Audio only:** under **Share**, pick **Audio only**. Friends hear the sound and see just a drawing, never your screen. It uses far less internet.
-- **Volume:** each screen has its own. Turning one down or muting it leaves the others alone.
+- **Volume:** each screen has its own. Turning one down or muting it leaves the others alone. Telinha remembers each person's volume and mute for next time.
 - **Camera:** shows next to the screens, at up to 720p. If the PC has more than one, pick it with the **…** button. It carries no sound: to talk, use your usual call. Only people on version 2.1 or newer see it.
 - **Out of screenshots (optional):** tick **Hide Telinha from screenshots** under the **…** button to keep Telinha's window out of the stream and of screenshots taken on your PC while you share a whole monitor. Off by default. This does not stop others from taking screenshots of what they receive.
 - **Floating window:** watch a screen in a small window above your game or another program, without taking focus from it. Drag it to move, pull the edges to resize and double-click to return to the room. It does not show over games in exclusive full screen: use borderless window mode for those.

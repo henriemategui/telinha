@@ -3,7 +3,7 @@
 <p align="center"><b>Compartilhar tela com os amigos, direto de um PC para o outro (P2P).</b><br>Até 60 FPS, com o som do jogo, sem conta e sem instalar.</p>
 <p align="center">Português · <a href="README.en.md">English</a></p>
 
-### [⬇ Baixar para Windows (Telinha-2.3.0.exe)](dist/Telinha-2.3.0.exe?raw=true)
+### [⬇ Baixar para Windows (Telinha-2.3.1.exe)](dist/Telinha-2.3.1.exe?raw=true)
 
 Grátis · um arquivo só, com menos de 1 MB · [apareceu um alerta de vírus?](#alerta-de-vírus)
 
@@ -44,7 +44,7 @@ Todo mundo precisa da Telinha: quem mostra a tela e quem assiste.
 
 **1. Abra o programa**
 
-[Baixe o arquivo](dist/Telinha-2.3.0.exe?raw=true), coloque em uma pasta só dele e dê dois cliques. Se o Windows avisar que não conhece o programa, veja antes [como conferir o arquivo](#alerta-de-vírus).
+[Baixe o arquivo](dist/Telinha-2.3.1.exe?raw=true), coloque em uma pasta só dele e dê dois cliques. Se o Windows avisar que não conhece o programa, veja antes [como conferir o arquivo](#alerta-de-vírus).
 
 **2. Entre na mesma sala**
 
@@ -86,7 +86,7 @@ Não resolveu? [Abra uma issue](https://github.com/henriemategui/telinha/issues)
 - **Sua própria tela:** aparece na sala enquanto você compartilha. Dá para esconder no botão **…**.
 - **Trocar sem parar:** no botão **Trocar**, ao lado de **Parar de mostrar**, escolha outra tela ou janela. Quem assiste continua conectado.
 - **Só o áudio:** em **Compartilhar**, escolha **Somente o áudio**. Os amigos ouvem o som e veem só um desenho, nunca a sua tela. Gasta bem menos internet.
-- **Volume:** cada tela tem o seu. Abaixar ou silenciar uma não mexe nas outras.
+- **Volume:** cada tela tem o seu. Abaixar ou silenciar uma não mexe nas outras. A Telinha lembra o volume e o mudo de cada pessoa para a próxima vez.
 - **Câmera:** aparece ao lado das telas, em até 720p. Com mais de uma no PC, escolha no botão **…**. Não leva som: para conversar, use a chamada de sempre. Só aparece para quem tem a versão 2.1 ou mais nova.
 - **Fora dos prints (opcional):** marque **Esconder a Telinha dos prints** no botão **…** para a janela da Telinha ficar fora da transmissão e dos prints feitos no seu PC enquanto você mostra o monitor inteiro. Vem desligado. Isso não impede que outras pessoas façam print do que recebem.
 - **Janela flutuante:** assista a uma tela numa janela pequena, por cima do jogo ou de outro programa, sem tirar o foco dele. Arraste para mover, puxe as bordas para mudar o tamanho e dê dois cliques para voltar à sala. Não aparece por cima de jogos em tela cheia exclusiva: nesses, use o modo janela sem bordas.
