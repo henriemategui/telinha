@@ -2,21 +2,28 @@ using System; using System.Collections.Generic; using System.Linq; using System.
 // My screen: captured and encoded once, sent to each viewer.
 sealed class Share : IDisposable {
   readonly Gpu g; readonly Encoder enc; readonly ISource cap; readonly List<Sending> to = new List<Sending>(); readonly Timer tune; int captured, made; readonly int max; int bits; public string Codec { get { return enc.Name; } } public event Action Ended; volatile bool stopped;
-  public readonly PcSound Sound; public readonly bool Cam, Alone; volatile bool over; public bool Over { get { return over; } } public string Problem { get { return cap.Problem; } }   // the camera goes without sound; "Alone" is the sound without a screen
+  public PcSound Sound { get; private set; } Share heir; public readonly bool Cam, Alone; volatile bool over; public bool Over { get { return over; } } public string Problem { get { return cap.Problem; } }   // the camera goes without sound; "Alone" is the sound without a screen
   delegate ISource Opener(Gpu g, Action<IntPtr, int, int, int, int> frame);
-  public Share(IntPtr target, bool monitor, int maxHeight, int fps, bool everything) : this((g, f) => new Capture(g, target, monitor, f), maxHeight, fps, everything, false, false) { }
-  public static Share Camera(string id) { return new Share((g, f) => new Camera(g, id, f), 720, 30, false, true, false); }
-  public static Share PcAudio(System.Drawing.Bitmap card, bool everything) { return new Share((g, f) => new Card(g, card, f), Card.H, Card.Rate, everything, false, true); }
-  Share(Opener open, int maxHeight, int fps, bool everything, bool camera, bool alone) {
+  public Share(IntPtr target, bool monitor, int maxHeight, int fps, bool everything, int only, Share old) : this((g, f) => new Capture(g, target, monitor, f), maxHeight, fps, everything, only, false, false, old) { }
+  public static Share Camera(string id) { return new Share((g, f) => new Camera(g, id, f), 720, 30, false, 0, true, false, null); }
+  public static Share PcAudio(System.Drawing.Bitmap card, bool everything, int only, Share old) { return new Share((g, f) => new Card(g, card, f), Card.H, Card.Rate, everything, only, false, true, old); }
+  // "old" is what was being shared until now: whoever was watching it goes on to this one, over the same connection.
+  Share(Opener open, int maxHeight, int fps, bool everything, int only, bool camera, bool alone, Share old) {
     Cam = camera; Alone = alone; g = new Gpu(); Encoder e = null; try { cap = open(g, delegate(IntPtr t, int tw, int th, int w, int h) { captured++; lock (look) { if (stopped) return; Marshal.AddRef(t); C.Free(ref last); last = t; lw = tw; lh = th; pw = w; ph = h; if (mirror != null) mirror(t, tw, th, w, h); } if (e == null || !Watched) return; if (!alone && bits < e.W * (double)e.H * fps * 0.03 && (captured & 1) == 0) return; e.Frame(t, tw, th, w, h, Clock.Now); }); } catch { g.Dispose(); throw; }   // on slow connections, fewer frames but sharper
     double k = maxHeight == 0 ? 1 : Math.Min(1, Math.Min(maxHeight / (double)cap.Height, maxHeight * 16 / 9.0 / cap.Width)); k = Math.Min(k, 4096.0 / Math.Max(cap.Width, cap.Height)); int ow = Math.Max(160, (int)(cap.Width * k)) + 1 & ~1, oh = Math.Max(128, (int)(cap.Height * k)) + 1 & ~1; max = (int)Math.Min(40e6, Math.Max(1.5e6, ow * (double)oh * fps * 0.13)); if (alone) max = 400000; bits = (int)Math.Min(max, 5e6);
     try { e = enc = new Encoder(g, ow, oh, fps, bits, delegate(byte[] d, bool full, long stamp) { made++; foreach (var s in All()) s.Frame(d, full, stamp, ow, oh); }); } catch { cap.Dispose(); g.Dispose(); throw; }
-    cap.Ended += delegate { over = true; var x = Ended; if (x != null) x(); }; cap.Start(fps); if (!camera) Sound = new PcSound(everything, delegate { return Watched; }, delegate(byte[] now, byte[] before, uint number, bool last) { foreach (var s in All()) s.Sound(now, before, number, last); }); tune = new Timer(delegate { Tune(); }, null, 200, 200);
+    cap.Ended += delegate { over = true; var x = Ended; if (x != null) x(); }; cap.Start(fps);
+    if (!camera) { Func<bool> wanted = delegate { return Watched; }; PcSound.Packet send = delegate(byte[] now, byte[] before, uint number, bool last) { foreach (var s in All()) s.Sound(now, before, number, last); }; if (old == null) Sound = new PcSound(everything, only, wanted, send); else { old.Sound.Choose(everything, only); Take(old); Sound = old.Sound; old.Sound = null; Sound.Aim(wanted, send); } }
+    tune = new Timer(delegate { Tune(); }, null, 200, 200);
   }
   // My own picture, straight from the capture: nothing is encoded or sent for it. A still window sends one frame only, so the last one is kept.
   readonly object look = new object(); Action<IntPtr, int, int, int, int> mirror; IntPtr last; int lw, lh, pw, ph; public Gpu Gpu { get { return g; } } public void Mirror(Action<IntPtr, int, int, int, int> to) { lock (look) { mirror = to; if (to != null && last != IntPtr.Zero) to(last, lw, lh, pw, ph); } }
   Sending[] All() { lock (to) return to.ToArray(); } bool Watched { get { lock (to) return to.Count > 0; } }
-  public void Add(Link l) { var s = new Sending(l, max, delegate { if (!stopped) enc.Key(); }); lock (to) to.Add(s); l.Closed += delegate { lock (to) to.Remove(s); }; if (l.IsClosed) lock (to) { to.Remove(s); s.Dispose(); } }
+  public void Add(Link l) { Share next; Sending s = null; lock (to) { next = heir; if (next == null) { s = new Sending(l, max, Nudge) { Owner = this }; to.Add(s); } } if (next != null) { next.Add(l); return; } l.Closed += delegate { s.Owner.Drop(s); }; if (l.IsClosed) { s.Owner.Drop(s); s.Dispose(); } }
+  void Drop(Sending s) { lock (to) to.Remove(s); }
+  void Take(Share old) { Sending[] l; lock (old.to) { l = old.to.ToArray(); old.to.Clear(); old.heir = this; } foreach (var s in l) { s.Aim(this, max, Nudge); lock (to) to.Add(s); if (s.Link.IsClosed) Drop(s); } Nudge(); }
+  // Asks for a full frame. A still window may have sent its only frame before anyone was watching, so that one is used.
+  void Nudge() { if (stopped) return; enc.Key(); if (enc.Empty) lock (look) if (!stopped && last != IntPtr.Zero) enc.Frame(last, lw, lh, pw, ph, Clock.Now); }
   void Tune() { var l = All().Where(s => s.Link.Connected).ToArray(); if (l.Length == 0) return; int b = (int)l.Min(s => s.Rate); if (Math.Abs(b - bits) > bits * 0.04) { bits = b; enc.SetBits(b); } }   // one encoding for everyone: the slowest viewer sets the quality
 #if TEST
   public string Count() { return "captados " + captured + " descartados " + enc.Dropped + " codificados " + made; }

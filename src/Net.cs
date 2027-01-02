@@ -103,8 +103,10 @@ static class Wire { public const int Chunk = 1130, Head = 26; }   // 1204 bytes 
 sealed class Sending : IDisposable {
   [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms); [DllImport("winmm.dll")] static extern uint timeEndPeriod(uint ms);
   struct Bit { public uint F; public int I; } sealed class Kept { public byte[] D; public long[] Sent; public bool Key; public long Stamp; public int W, H; }
-  public readonly Link Link; readonly Kept[] kept = new Kept[128]; readonly Queue<Bit> fresh = new Queue<Bit>(), again = new Queue<Bit>(); readonly byte[] b = new byte[1300]; uint id; volatile bool stop; readonly object gate = new object(); readonly Action wantKey; bool skipping = true; long keyAt, slowed; readonly int max; public double Rate; public long Bytes, Repeated, Skipped; public double Loss; double usual; public int Queueing;
+  public readonly Link Link; readonly Kept[] kept = new Kept[128]; readonly Queue<Bit> fresh = new Queue<Bit>(), again = new Queue<Bit>(); readonly byte[] b = new byte[1300]; uint id; volatile bool stop; readonly object gate = new object(); volatile Action wantKey; bool skipping = true; long keyAt, slowed; volatile int max; public volatile Share Owner; public double Rate; public long Bytes, Repeated, Skipped; public double Loss; double usual; public int Queueing;
   public Sending(Link l, int max, Action wantKey) { Link = l; this.max = max; this.wantKey = wantKey; Rate = Math.Min(max, 5e6); l.Packet = Got; l.Up += Key; l.Closed += Dispose; new Thread(Pace) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "sending" }.Start(); }
+  // Another screen takes over the same connection. Nothing of it goes out before its first full frame.
+  public void Aim(Share owner, int most, Action key) { Owner = owner; lock (gate) { skipping = true; wantKey = key; Rate = Rate >= max * 0.95 ? Math.Min(most, Math.Max(Rate, 5e6)) : Math.Min(most, Rate); max = most; } }
   void Key() { long now = Clock.Now; lock (gate) { if (now - keyAt < 300000000) return; keyAt = now; } wantKey(); }
   public void Frame(byte[] d, bool key, long stamp, int w, int h) {
     bool ask = false; lock (gate) { if (stop || !Link.Connected) { skipping = true; return; }

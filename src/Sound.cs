@@ -78,21 +78,25 @@ sealed unsafe class PcSound : IDisposable {
   sealed class Source { public Audio Audio; public string Name; public short[] Data = new short[19200]; public int Have; public bool On; public double Level; public long Quiet; }   // up to 200 ms waiting
 
   // packet: piece, the one before it (covers a lost packet), number, last before a pause
-  public delegate void Packet(byte[] now, byte[] before, uint number, bool last); readonly Packet send; readonly Func<bool> wanted; volatile bool stop, apart; public volatile bool Everything; public volatile string Problem = ""; readonly Thread loop, finder;
+  public delegate void Packet(byte[] now, byte[] before, uint number, bool last); volatile Packet send; volatile Func<bool> wanted; volatile bool stop, apart, everything; volatile int only; bool loose;   // only: the one program to hear, 0 for the whole PC, -1 when it is gone
+  public volatile string Problem = ""; readonly Thread loop, finder;
   readonly byte[] block = new byte[Aac.Block * 4]; int have, quiet; bool sending; byte[] before; uint number; Aac aac; public int Sent, Glitches; readonly Dictionary<int, Source> sources = new Dictionary<int, Source>(); readonly AutoResetEvent turn = new AutoResetEvent(false); public string Mixing { get { lock (sources) return !apart ? "tudo" : string.Join(",", sources.Values.Select(s => s.Name).ToArray()); } }
-  public PcSound(bool everything, Func<bool> wanted, Packet send) { Everything = everything; this.wanted = wanted; this.send = send; Look(); loop = new Thread(Loop) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "sound" }; loop.Start(); finder = new Thread(delegate() { while (!stop) { turn.WaitOne(250); if (!stop) try { Look(); } catch (COMException e) { if (Room.Log != null) Room.Log(e); } } }) { IsBackground = true, Name = "sound programs" }; finder.Start(); }
+  public void Choose(bool everything, int only) { this.everything = everything; this.only = only; turn.Set(); } public void Aim(Func<bool> wanted, Packet send) { this.wanted = wanted; this.send = send; }
+  public PcSound(bool everything, int only, Func<bool> wanted, Packet send) { this.everything = everything; this.only = only; this.wanted = wanted; this.send = send; Look(); loop = new Thread(Loop) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "sound" }; loop.Start(); finder = new Thread(delegate() { while (!stop) { turn.WaitOne(250); if (!stop) try { Look(); } catch (COMException e) { if (Room.Log != null) Room.Log(e); } } }) { IsBackground = true, Name = "sound programs" }; finder.Start(); }
   void Look() {
-    var all = Programs(); if (all == null) return; var wantedOnes = new HashSet<int>(); string left = ""; var with = WithSound();
+    var all = Programs(); if (all == null) return; var wantedOnes = new HashSet<int>(); string left = ""; var with = WithSound(); int one = only; Entry chosen = new Entry(); bool there = one != 0 && all.TryGetValue(one, out chosen); loose = one == 0 ? everything : there && IsDiscord(chosen);
+    // Explorer starts almost everything, so its family says nothing about one window.
+    if (one != 0) with.RemoveWhere(x => !there || string.Equals(chosen.exe, "explorer.exe", StringComparison.OrdinalIgnoreCase) || x != one && !Inside(all, one, x));
     foreach (var pid in with) { Entry e; if (!all.TryGetValue(pid, out e) || Out(e) || IsUs(e)) continue; if (with.Any(o => o != pid && Ok(all, o) && Inside(all, o, pid))) continue;   // already heard with its parent
       if (Ok(all, pid)) wantedOnes.Add(pid); else left = e.exe; }
     // A program that started this app cannot be heard alone. If Discord is not a concern, hear everything except this app.
-    bool whole = left != "" && (Everything || !all.Values.Any(IsDiscord)); apart = !whole; if (whole) { Clear(); return; }
+    bool whole = one == 0 && left != "" && (everything || !all.Values.Any(IsDiscord)); apart = !whole; if (whole) { Clear(); return; }
     List<Source> old; lock (sources) { var gone = sources.Where(s => !wantedOnes.Contains(s.Key) || all[s.Key].exe != s.Value.Name).Select(s => s.Key).ToList(); old = gone.Select(k => sources[k]).ToList(); foreach (var k in gone) sources.Remove(k); } foreach (var s in old) Close(s);
     foreach (var pid in wantedOnes) { lock (sources) if (sources.ContainsKey(pid)) continue; if (stop) return; Audio a; try { a = new Audio(pid, true); } catch (COMException e) { if (Room.Log != null) Room.Log(e); left = all[pid].exe; continue; } var s = new Source { Audio = a, Name = all[pid].exe }; a.Start(); lock (sources) sources[pid] = s; }
-    Problem = left == "" ? "" : Room.T("O som deste programa ficou de fora: ", "This program's sound was left out: ") + left;
+    Problem = one != 0 && !there ? Room.T("O programa do som foi fechado.", "The program you chose for the sound was closed.") : left == "" ? "" : Room.T("O som deste programa ficou de fora: ", "This program's sound was left out: ") + left;
   }
   // Hearing a program also brings what it started. If that includes Discord or this app, it stays out.
-  bool Out(Entry e) { return !Everything && IsDiscord(e); }
+  bool Out(Entry e) { return !loose && IsDiscord(e); }
   bool Ok(Dictionary<int, Entry> all, int pid) { Entry e; return all.TryGetValue(pid, out e) && !Out(e) && !IsUs(e) && !all.Values.Any(x => (Out(x) || IsUs(x)) && Inside(all, pid, x.pid)); }
   static void Close(Source s) { lock (s) { s.Audio.Dispose(); s.Audio = null; } } void Clear() { List<Source> l; lock (sources) { l = sources.Values.ToList(); sources.Clear(); } foreach (var s in l) Close(s); }
   void Loop() {

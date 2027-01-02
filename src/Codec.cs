@@ -56,6 +56,7 @@ sealed unsafe class Encoder : IDisposable {
     }
   }
   public void SetBits(int bits) { lock (gate) if (!stop) { Set("f7222374-2144-4815-b550-a37f8e12ee52", (uint)bits); } }
+  public bool Empty { get { lock (gate) return last < 0; } }
   public void Key() { wantKey = true; lock (gate) if (!stop && need > 0 && last >= 0) Submit(Clock.Now); }
   void Submit(long stamp) {
     if (wantKey) { wantKey = false; Set("398c1b98-8353-475a-9ef2-8f265d260345", 1); }
