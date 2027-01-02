@@ -8,12 +8,12 @@ public class Activated : IActivateHandler, IAgileObject { public readonly Manual
 
 // One open sound stream: 48 kHz, stereo, 16 bit.
 sealed unsafe class Audio : IDisposable {
-  [DllImport("Mmdevapi.dll", ExactSpelling = true, CharSet = CharSet.Unicode, PreserveSig = false)] static extern void ActivateAudioInterfaceAsync(string path, ref Guid iid, IntPtr prm, IActivateHandler h, out IActivateOp op);
+  [DllImport("Mmdevapi.dll", ExactSpelling = true, CharSet = CharSet.Unicode)] static extern int ActivateAudioInterfaceAsync(string path, ref Guid iid, IntPtr prm, IActivateHandler h, out IActivateOp op);
   public const int Hz = 48000; IntPtr client, service; public readonly AutoResetEvent Ready = new AutoResetEvent(false); public readonly uint Size;
   // process 0: plays on whatever Windows is using now. Otherwise hears that process and its children, or everything except them.
   public Audio(int process, bool only) {
     var blob = stackalloc int[3]; blob[0] = 1; blob[1] = process; blob[2] = only ? 0 : 1; var prop = stackalloc byte[24]; for (int i = 0; i < 24; i++) prop[i] = 0; *(short*)prop = 65; *(int*)(prop + 8) = 12; *(int**)(prop + 16) = blob; bool play = process == 0;
-    var iid = typeof(IAgileUnknown).GUID; var h = new Activated(); IActivateOp op; ActivateAudioInterfaceAsync(play ? "{E6327CAD-DCEC-4949-AE8A-991E976A79D2}" : "VAD\\Process_Loopback", ref iid, play ? IntPtr.Zero : (IntPtr)prop, h, out op); if (!h.Done.WaitOne(5000)) throw new COMException("sound: no answer"); GC.KeepAlive(op); C.Ok(h.Hr, "sound"); client = h.Client;
+    var iid = typeof(IAgileUnknown).GUID; var h = new Activated(); IActivateOp op; C.Ok(ActivateAudioInterfaceAsync(play ? "{E6327CAD-DCEC-4949-AE8A-991E976A79D2}" : "VAD\\Process_Loopback", ref iid, play ? IntPtr.Zero : (IntPtr)prop, h, out op), "sound"); if (!h.Done.WaitOne(5000)) throw new COMException("sound: no answer"); GC.KeepAlive(op); C.Ok(h.Hr, "sound"); client = h.Client;
     try {
       var f = stackalloc short[9]; f[0] = 1; f[1] = 2; f[2] = unchecked((short)Hz); f[3] = 0; f[4] = unchecked((short)192000); f[5] = 192000 >> 16; f[6] = 4; f[7] = 16; f[8] = 0;
       C.Ok(Init(client, 0, play ? 0x88040000 : 0x80060000, play ? 400000 : 2000000, 0, (IntPtr)f, IntPtr.Zero), "sound Initialize"); C.Ok(C.Call(client, 13, Ready.SafeWaitHandle.DangerousGetHandle()), "SetEventHandle"); if (play) { uint n; C.Ok(C.Call(client, 4, (IntPtr)(&n)), "GetBufferSize"); Size = n; }
@@ -80,7 +80,7 @@ sealed unsafe class PcSound : IDisposable {
   // packet: piece, the one before it (covers a lost packet), number, last before a pause
   public delegate void Packet(byte[] now, byte[] before, uint number, bool last); volatile Packet send; volatile Func<bool> wanted; volatile bool stop, apart, everything; volatile int only; bool loose;   // only: the one program to hear, 0 for the whole PC, -1 when it is gone
   public volatile string Problem = ""; readonly Thread loop, finder;
-  readonly byte[] block = new byte[Aac.Block * 4]; int have, quiet; bool sending; byte[] before; uint number; Aac aac; public int Sent, Glitches; readonly Dictionary<int, Source> sources = new Dictionary<int, Source>(); readonly AutoResetEvent turn = new AutoResetEvent(false); public string Mixing { get { lock (sources) return !apart ? "tudo" : string.Join(",", sources.Values.Select(s => s.Name).ToArray()); } }
+  readonly byte[] block = new byte[Aac.Block * 4]; int have, quiet; bool sending; byte[] before; uint number; Aac aac; public int Sent, Glitches; readonly Dictionary<int, long> failed = new Dictionary<int, long>(); readonly Dictionary<int, Source> sources = new Dictionary<int, Source>(); readonly AutoResetEvent turn = new AutoResetEvent(false); public string Mixing { get { lock (sources) return !apart ? "tudo" : string.Join(",", sources.Values.Select(s => s.Name).ToArray()); } }
   public void Choose(bool everything, int only) { this.everything = everything; this.only = only; turn.Set(); } public void Aim(Func<bool> wanted, Packet send) { this.wanted = wanted; this.send = send; }
   public PcSound(bool everything, int only, Func<bool> wanted, Packet send) { this.everything = everything; this.only = only; this.wanted = wanted; this.send = send; Look(); loop = new Thread(Loop) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "sound" }; loop.Start(); finder = new Thread(delegate() { while (!stop) { turn.WaitOne(250); if (!stop) try { Look(); } catch (COMException e) { if (Room.Log != null) Room.Log(e); } } }) { IsBackground = true, Name = "sound programs" }; finder.Start(); }
   void Look() {
@@ -92,8 +92,8 @@ sealed unsafe class PcSound : IDisposable {
     // A program that started this app cannot be heard alone. If Discord is not a concern, hear everything except this app.
     bool whole = one == 0 && left != "" && (everything || !all.Values.Any(IsDiscord)); apart = !whole; if (whole) { Clear(); return; }
     List<Source> old; lock (sources) { var gone = sources.Where(s => !wantedOnes.Contains(s.Key) || all[s.Key].exe != s.Value.Name).Select(s => s.Key).ToList(); old = gone.Select(k => sources[k]).ToList(); foreach (var k in gone) sources.Remove(k); } foreach (var s in old) Close(s);
-    foreach (var pid in wantedOnes) { lock (sources) if (sources.ContainsKey(pid)) continue; if (stop) return; Audio a; try { a = new Audio(pid, true); } catch (COMException e) { if (Room.Log != null) Room.Log(e); left = all[pid].exe; continue; } var s = new Source { Audio = a, Name = all[pid].exe }; a.Start(); lock (sources) sources[pid] = s; }
-    Problem = one != 0 && !there ? Room.T("O programa do som foi fechado.", "The program you chose for the sound was closed.") : left == "" ? "" : Room.T("O som deste programa ficou de fora: ", "This program's sound was left out: ") + left;
+    foreach (var pid in wantedOnes) { lock (sources) if (sources.ContainsKey(pid)) continue; if (stop) return; long until; if (failed.TryGetValue(pid, out until) && Clock.Now < until) { left = all[pid].exe; continue; } Audio a; try { a = new Audio(pid, true); } catch (COMException e) { if (Room.Log != null) Room.Log(e); left = all[pid].exe; failed[pid] = Clock.Now + 10000000000; continue; } failed.Remove(pid); var s = new Source { Audio = a, Name = all[pid].exe }; a.Start(); lock (sources) sources[pid] = s; }
+    Problem = left != "" && Environment.OSVersion.Version.Build < 19041 ? Room.T("O som precisa do Windows 10 versão 2004 ou mais novo. A imagem funciona.", "Sound needs Windows 10 version 2004 or newer. The picture works.") : one != 0 && !there ? Room.T("O programa do som foi fechado.", "The program you chose for the sound was closed.") : left == "" ? "" : Room.T("O som deste programa ficou de fora: ", "This program's sound was left out: ") + left;
   }
   // Hearing a program also brings what it started. If that includes Discord or this app, it stays out.
   bool Out(Entry e) { return !loose && IsDiscord(e); }

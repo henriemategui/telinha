@@ -26,7 +26,8 @@ static class Look {
   }
   public static Color Mix(Color a, Color b, float k) { return Color.FromArgb((int)(a.A + (b.A - a.A) * k), (int)(a.R + (b.R - a.R) * k), (int)(a.G + (b.G - a.G) * k), (int)(a.B + (b.B - a.B) * k)); }
 }
-static class Icons { public const string Copy = "\uE8C8", Sound = "\uE767", Silent = "\uE74F", Full = "\uE740", Small = "\uE73F", Invite = "\uE8FA", Share = "\uE7F4", Stop = "\uE71A", Close = "\uE8BB", Min = "\uE921", Max = "\uE922", Restore = "\uE923", Down = "\uE70D", Check = "\uE73E", More = "\uE712", Edit = "\uE70F", World = "\uE774", Pop = "\uEE49", Dock = "\uEE47", Camera = "\uE714"; }
+static class Icons { public const string Copy = "\uE8C8", Sound = "\uE767", Silent = "\uE74F", Full = "\uE740", Small = "\uE73F", Invite = "\uE8FA", Share = "\uE7F4", Stop = "\uE71A", Close = "\uE8BB", Min = "\uE921", Max = "\uE922", Restore = "\uE923", Down = "\uE70D", Check = "\uE73E", More = "\uE712", Edit = "\uE70F", World = "\uE774", Pop = "\uE8A7", Dock = "\uE944", Camera = "\uE714";   /* all of these also exist on Windows 10 */
+  public static string Volume(int level) { return level <= 0 ? Silent : level <= 33 ? "\uE993" : level <= 66 ? "\uE994" : "\uE995"; } }
 
 static unsafe class Draw {
   [DllImport("d2d1.dll")] static extern int D2D1CreateFactory(int type, ref Guid iid, IntPtr options, out IntPtr f); [DllImport("dwrite.dll")] static extern int DWriteCreateFactory(int type, ref Guid iid, out IntPtr f);

@@ -3,7 +3,7 @@
 <p align="center"><b>Share your screen with friends, straight from one PC to another (P2P).</b><br>Up to 60 FPS, with game sound, no account and no install.</p>
 <p align="center"><a href="README.md">Português</a> · English</p>
 
-### [⬇ Download for Windows (Telinha-2.3.1.exe)](dist/Telinha-2.3.1.exe?raw=true)
+### [⬇ Download for Windows (Telinha-2.3.2.exe)](dist/Telinha-2.3.2.exe?raw=true)
 
 Free · a single file under 1 MB · [got a virus warning?](#virus-warning)
 
@@ -46,7 +46,7 @@ Everyone needs Telinha: whoever shares and whoever watches.
 
 **1. Open the program**
 
-[Download the file](dist/Telinha-2.3.1.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
+[Download the file](dist/Telinha-2.3.2.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
 
 **2. Get into the same room**
 
@@ -142,7 +142,7 @@ Windows, your browser or your antivirus may warn you when downloading or opening
 
 ## Limits
 
-- Windows 11, or a recent Windows 10.
+- Windows 11, or Windows 10 version 2004 or newer. On Windows 10 a yellow border shows around what you share: it comes from Windows itself and cannot be removed.
 - Some company and mobile networks block direct connections.
 - The sharer uploads one copy of the video per viewer. Rooms hold up to 16 people.
 
