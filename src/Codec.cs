@@ -56,7 +56,7 @@ sealed class Encoder : IDisposable {
 }
 // H.264 made by the graphics card.
 sealed unsafe class Hardware : Coder {
-  readonly IntPtr manager; IntPtr mft, events, codec; readonly IntPtr[] pool = new IntPtr[6]; int next, last = -1; readonly Gpu g; Converter conv; readonly int fps; int need; readonly Queue<long> stamps = new Queue<long>(); readonly Thread pump; volatile bool stop; readonly object gate = new object(); volatile bool wantKey = true; byte[] header; long clock, moved = Clock.Now; volatile int waiting, got; readonly int W, H; readonly bool plain; readonly Action<byte[], bool, long> Output;
+  readonly IntPtr manager; IntPtr mft, events, codec; readonly IntPtr[] pool = new IntPtr[6]; int next, last = -1; readonly Gpu g; Converter conv; readonly int fps; int need; readonly Queue<long> stamps = new Queue<long>(); readonly Thread pump; volatile bool stop; readonly object gate = new object(); volatile bool wantKey = true; byte[] header; long clock, moved = Clock.Now; volatile int waiting; readonly int W, H; readonly bool plain; readonly Action<byte[], bool, long> Output;
   // No room for a new picture for 2 seconds, or many taken in and nothing handed back.
   public override bool Stuck { get { return !stop && (need <= 0 && Clock.Now - Interlocked.Read(ref moved) > 2000000000L || waiting > 90); } }
   static IntPtr[] List() {
@@ -75,12 +75,18 @@ sealed unsafe class Hardware : Coder {
       pump.Start(); Try(); if (plain) Name += " (basic)";
     } catch (Exception e) { string m = (Name == "" ? "card" : Name) + (plain ? " (basic)" : "") + ": " + e.Message; Dispose(); if (e is TimeoutException) throw new TimeoutException(m); throw new Exception(m); }
   }
-  // A few empty pictures, never shown to anyone (stamp 0), to see a whole one come back. Some cards accept everything and then deliver nothing.
+  // Before anyone sees it: a few test pictures (stamp 0) go through the card, are decoded here and have to look like the originals.
+  // Some cards accept everything and deliver nothing, or deliver a picture that is broken from some point down.
   void Try() {
-    long end = Clock.Now + 1500000000L; int sent = 0;
-    while (got == 0) { if (broken != null) throw new Exception(broken); if (Clock.Now > end) throw new TimeoutException("no picture came back"); lock (gate) if (need > 0 && sent < 20) { last = 0; Submit(0); sent++; } Thread.Sleep(2); }
-    lock (gate) { last = -1; wantKey = true; } Ready = true;
+    long end = Clock.Now + 1200000000L; int sent = 0, fine = 0, seen = 0; using (var t = new Trial(g, W, H))
+      while (fine < 3) {
+        if (broken != null) throw new Exception(broken); if (Clock.Now > end || seen >= 24) throw new TimeoutException(seen == 0 ? "no picture came back" : "the picture came back broken");
+        lock (gate) if (need > 0 && sent < 200 && sent - seen < 8) { last = sent & 1; t.Draw(last, pool[last]); Submit(0); sent++; }
+        byte[] d = null; lock (trial) if (trial.Count > 0) d = trial.Dequeue(); if (d == null) { Thread.Sleep(1); continue; } seen++; fine = t.Same(d) ? fine + 1 : 0;
+      }
+    lock (gate) { last = -1; wantKey = true; } Ready = true; lock (trial) trial.Clear();
   }
+  readonly Queue<byte[]> trial = new Queue<byte[]>(); void Emit(byte[] d, bool key, long stamp) { if (stamp != 0) Output(d, key, stamp); else if (!Ready) lock (trial) trial.Enqueue(d); }
   volatile string broken; void Break(string e) { broken = e; var f = Failed; if (Ready && !stop && f != null) f(this, Name + ": " + e); }
   void Open(IntPtr activate, int bits) {
     IntPtr p, at; C.Ok(C.Call(activate, 33, C.Id(Mf.Transform), (IntPtr)(&p)), "ActivateObject"); mft = p;
@@ -104,7 +110,7 @@ sealed unsafe class Hardware : Coder {
   }
   public override void SetBits(int bits) { lock (gate) if (!stop) { Set("f7222374-2144-4815-b550-a37f8e12ee52", (uint)bits); } }
   public override bool Empty { get { lock (gate) return last < 0; } }
-  public override void Key() { wantKey = true; lock (gate) if (!stop && need > 0 && last >= 0) Submit(Clock.Now); }
+  public override void Key() { wantKey = true; lock (gate) if (!stop && Ready && need > 0 && last >= 0) Submit(Clock.Now); }
   void Submit(long stamp) {
 #if TEST
     if (Encoder.Fake == "cai" && Ready && ++faked > 60) throw new Exception("ProcessInput 0x887a0005 (teste)");
@@ -130,28 +136,34 @@ sealed unsafe class Hardware : Coder {
 #if TEST
         if (Encoder.Fake == "mudo" || Encoder.Fake == "para" && Ready && ++faked > 60) continue;
 #endif
-        waiting = 0; Take(data);
+        waiting = 0;
+#if TEST
+        if (Encoder.Fake == "pedaco" && data.Length > 300) { int c = data.Length / 4; for (int i = 0; i < 4; i++) { var q = new byte[i < 3 ? c : data.Length - 3 * c]; Buffer.BlockCopy(data, i * c, q, 0, q.Length); Take(q); } continue; }
+        if (Encoder.Fake == "corta" && data.Length > 300) { Array.Resize(ref data, data.Length / 4); }
+#endif
+        Take(data);
       }
     } } catch (Exception e) { Break(e.Message); }
   }
   // Some cards hand out one picture in several pieces. Sent apart, each would pass for a whole picture and most of the screen would go black,
-  // so they are joined here. A piece belongs to the picture before it unless it starts at the top.
+  // so they are joined here. A piece belongs to the picture before it unless it starts at the top. Some cards even cut in the middle of the data:
+  // such a piece has no start of its own.
   readonly object join = new object(); byte[] whole, ahead; bool wholeKey, apart; long wholeAt; Timer flush;
   void Take(byte[] d) {
     bool key, sps, any, top, again = false; Scan(d, out key, out sps, out any, out top);
     lock (join) {
-      if (!any) { ahead = Join(ahead, d); return; }   // settings that came on their own go with the next picture
+      bool cut = !Starts(d); if (cut) top = false; if (!any && !cut) { ahead = Join(ahead, d); return; }   // settings that came on their own go with the next picture
       if (!top) { Pieces++; if (whole != null) { whole = Join(whole, d); flush.Change(30, Timeout.Infinite); } else again = true; apart = true; }
       else {
         Flush(); long stamp; lock (stamps) stamp = stamps.Count > 0 ? stamps.Dequeue() : Clock.Now; if (ahead != null) { d = Join(ahead, d); ahead = null; Scan(d, out key, out sps, out any, out top); }
         if (key && !sps) { if (header == null) header = ReadHeader(); d = Join(header, d); }
-        got++; if (stamp == 0) return;
-        if (!apart) Output(d, key, stamp); else { whole = d; wholeKey = key; wholeAt = stamp; if (flush == null) flush = new Timer(delegate { lock (join) Flush(); }); flush.Change(30, Timeout.Infinite); }
+        if (!apart) Emit(d, key, stamp); else { whole = d; wholeKey = key; wholeAt = stamp; if (flush == null) flush = new Timer(delegate { lock (join) Flush(); }); flush.Change(30, Timeout.Infinite); }
       }
     }
     if (again) Key();   // the start of that picture is already gone: make a new one
   }
-  void Flush() { if (whole == null) return; var d = whole; whole = null; if (!stop) Output(d, wholeKey, wholeAt); }
+  void Flush() { if (whole == null) return; var d = whole; whole = null; if (!stop) Emit(d, wholeKey, wholeAt); }
+  static bool Starts(byte[] d) { int i = 0; while (i < d.Length && i < 8 && d[i] == 0) i++; return i >= 2 && i < d.Length && d[i] == 1; }
   static byte[] Join(byte[] a, byte[] b) { if (a == null) return b; var j = new byte[a.Length + b.Length]; a.CopyTo(j, 0); b.CopyTo(j, a.Length); return j; }
   byte[] ReadHeader() { IntPtr t; int n; C.Ok(C.Call(mft, 18, IntPtr.Zero, (IntPtr)(&t)), "GetOutputCurrentType"); try { if (C.Call(t, 14, C.Id(Mf.Header), (IntPtr)(&n)) < 0) return new byte[0]; var r = new byte[n]; fixed (byte* p = r) C.Call(t, 15, C.Id(Mf.Header), (IntPtr)p, C.N(n), IntPtr.Zero); return r; } finally { Marshal.Release(t); } }
   static void Scan(byte[] d, out bool key, out bool sps, out bool any, out bool top) { key = sps = any = top = false; for (int i = 0; i + 4 < d.Length; i++) if (d[i] == 0 && d[i + 1] == 0 && d[i + 2] == 1) { int k = d[i + 3] & 31; if (k == 5) key = true; if (k == 7) sps = true; if (k == 1 || k == 5) { any = true; top = (d[i + 4] & 0x80) != 0; return; } } }
@@ -159,6 +171,28 @@ sealed unsafe class Hardware : Coder {
     lock (gate) { if (stop) return; stop = true; } var sd = IntPtr.Zero; Guid g1 = new Guid("97ec2ea4-0e42-4937-97ac-9d6d328824e1"); if (mft != IntPtr.Zero && Marshal.QueryInterface(mft, ref g1, out sd) >= 0) { C.Call(sd, 3); Marshal.Release(sd); }   // IMFShutdown ends the event queue
     if (pump.IsAlive) pump.Join(1500); lock (join) { whole = null; if (flush != null) flush.Dispose(); } C.Free(ref codec); C.Free(ref events); C.Free(ref mft); if (conv != null) conv.Dispose(); for (int i = 0; i < pool.Length; i++) C.Free(ref pool[i]); var m = manager; C.Free(ref m);
   }
+}
+// Two test pictures full of detail, and the check that what was encoded still looks like them.
+sealed unsafe class Trial : IDisposable {
+  const int w = 256, h = 144; readonly Gpu g; readonly int W, H; readonly IntPtr[] art = new IntPtr[2]; readonly int[][] want = new int[2][]; IntPtr small, copy; Converter make, shrink, back; Decoder dec; int[] got;
+  public Trial(Gpu g, int W, int H) {
+    this.g = g; this.W = W; this.H = H; try {
+      small = g.Texture(w, h, 87, 0x20); copy = g.Readable(w, h, 87); make = new Converter(g, W, H, W, H, true); shrink = new Converter(g, W, H, w, h, false, true); var r = new Random(7);
+      for (int n = 0; n < 2; n++) {
+        var tile = new int[144]; for (int i = 0; i < 144; i++) tile[i] = r.Next(60, 190); var p = new uint[W * H]; uint x = 12345; for (int y = 0, k = 0; y < H; y++) for (int c = 0; c < W; c++, k++) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; uint v = (uint)(tile[y * 9 / H * 16 + c * 16 / W] + (int)(x & 63) - 32); p[k] = 0xff000000 | v << 16 | v << 8 | v; }
+        fixed (uint* q = p) art[n] = g.Picture(W, H, (IntPtr)q); shrink.Run(art[n], 0, W, H, small); want[n] = Look();
+      }
+      dec = new Decoder(g, delegate(IntPtr t, int slice, int tw, int th) { if (tw < W || th < H) return; if (back == null || !back.Fits(tw, th, w, h)) { if (back != null) back.Dispose(); back = new Converter(g, tw, th, w, h, false); } back.Run(t, slice, W, H, small); got = Look(); });
+    } catch { Dispose(); throw; }
+  }
+  public void Draw(int n, IntPtr to) { make.Run(art[n], 0, W, H, to); }
+  // The average of each of the 16 x 9 squares.
+  int[] Look() {
+    C.Call(g.Context, 47, copy, small); var m = stackalloc long[2]; C.Ok(C.Call(g.Context, 14, copy, IntPtr.Zero, C.N(1), IntPtr.Zero, (IntPtr)m), "Map"); var a = new int[144]; byte* p = (byte*)m[0]; int row = (int)m[1];
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) a[y / 16 * 16 + x / 16] += p[y * row + x * 4 + 1]; C.Call(g.Context, 15, copy, IntPtr.Zero); for (int i = 0; i < 144; i++) a[i] /= 256; return a;
+  }
+  public bool Same(byte[] d) { got = null; try { dec.Decode(d, d.Length); } catch (COMException) { return false; } if (got == null) return false; for (int n = 0; n < 2; n++) { int bad = 0; for (int i = 0; i < 144; i++) if (Math.Abs(got[i] - want[n][i]) > 24) bad++; if (bad == 0) return true; } return false; }
+  public void Dispose() { if (dec != null) dec.Dispose(); foreach (var c in new[] { make, shrink, back }) if (c != null) c.Dispose(); for (int i = 0; i < 2; i++) C.Free(ref art[i]); C.Free(ref small); C.Free(ref copy); }
 }
 // H.264 made by Windows on the processor, for when the card can't. Heavier, so only one picture at a time: the ones that come meanwhile are dropped.
 sealed unsafe class Software : Coder {

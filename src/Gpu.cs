@@ -13,6 +13,7 @@ sealed unsafe class Gpu : IDisposable {
     var d = stackalloc uint[11]; d[0] = (uint)w; d[1] = (uint)h; d[2] = 1; d[3] = 1; d[4] = format; d[5] = 1; d[6] = 0; d[7] = 0; d[8] = bind; d[9] = 0; d[10] = 0;
     IntPtr t; C.Ok(C.Call(Device, 5, (IntPtr)d, IntPtr.Zero, (IntPtr)(&t)), "CreateTexture2D"); return t;
   }
+  public IntPtr Picture(int w, int h, IntPtr bgra) { var d = stackalloc uint[11]; d[0] = (uint)w; d[1] = (uint)h; d[2] = 1; d[3] = 1; d[4] = 87; d[5] = 1; d[6] = 0; d[7] = 0; d[8] = 0x28; d[9] = 0; d[10] = 0; var s = stackalloc long[2]; s[0] = (long)bgra; s[1] = w * 4; IntPtr t; C.Ok(C.Call(Device, 5, (IntPtr)d, (IntPtr)s, (IntPtr)(&t)), "CreateTexture2D"); return t; }
   // A copy the processor can read.
   public IntPtr Readable(int w, int h, uint format) { var d = stackalloc uint[11]; d[0] = (uint)w; d[1] = (uint)h; d[2] = 1; d[3] = 1; d[4] = format; d[5] = 1; d[6] = 0; d[7] = 3; d[8] = 0; d[9] = 0x20000; d[10] = 0; IntPtr t; C.Ok(C.Call(Device, 5, (IntPtr)d, IntPtr.Zero, (IntPtr)(&t)), "CreateTexture2D"); return t; }
   public IntPtr SwapChain(IntPtr window, int w, int h) {

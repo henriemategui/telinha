@@ -3,7 +3,7 @@
 <p align="center"><b>Compartilhar tela com os amigos, direto de um PC para o outro (P2P).</b><br>Até 60 FPS, com o som do jogo, sem conta e sem instalar.</p>
 <p align="center">Português · <a href="README.en.md">English</a></p>
 
-### [⬇ Baixar para Windows (Telinha-2.4.1.exe)](dist/Telinha-2.4.1.exe?raw=true)
+### [⬇ Baixar para Windows (Telinha-2.4.2.exe)](dist/Telinha-2.4.2.exe?raw=true)
 
 Grátis · um arquivo só, com menos de 1 MB · [apareceu um alerta de vírus?](#alerta-de-vírus)
 
@@ -50,7 +50,7 @@ Todo mundo precisa da Telinha: quem mostra a tela e quem assiste.
 
 **1. Abra o programa**
 
-[Baixe o arquivo](dist/Telinha-2.4.1.exe?raw=true), coloque em uma pasta só dele e dê dois cliques. Se o Windows avisar que não conhece o programa, veja antes [como conferir o arquivo](#alerta-de-vírus).
+[Baixe o arquivo](dist/Telinha-2.4.2.exe?raw=true), coloque em uma pasta só dele e dê dois cliques. Se o Windows avisar que não conhece o programa, veja antes [como conferir o arquivo](#alerta-de-vírus).
 
 **2. Entre na mesma sala**
 
