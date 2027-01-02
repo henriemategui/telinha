@@ -3,7 +3,7 @@
 <p align="center"><b>Share your screen with friends, straight from one PC to another (P2P).</b><br>Up to 60 FPS, with game sound, no account and no install.</p>
 <p align="center"><a href="README.md">Português</a> · English</p>
 
-### [⬇ Download for Windows (Telinha-2.4.0.exe)](dist/Telinha-2.4.0.exe?raw=true)
+### [⬇ Download for Windows (Telinha-2.4.1.exe)](dist/Telinha-2.4.1.exe?raw=true)
 
 Free · a single file under 1 MB · [got a virus warning?](#virus-warning)
 
@@ -29,7 +29,7 @@ A match of Elden Ring Nightreign as the viewer sees it, with the **Sakura** them
 | 👥 **Several screens at once** | More than one person can share in the same room, with up to 16 people. |
 | 📷 **Camera, if you like** | Turn yours on along with your screen. It opens only when you click, without the microphone. |
 | 🔒 **Only people you approve** | The code is not enough: someone in the room has to let them in. |
-| ⚡ **Truly light** | A native Windows program: it opens no browser and uses the graphics card to send the picture. |
+| ⚡ **Truly light** | A native Windows program: it opens no browser and uses the graphics card to send the picture (or the processor, if the card cannot). |
 | 🌸 **Your style** | Ten themes, all in light and dark. |
 
 ## Pick your theme
@@ -52,7 +52,7 @@ Everyone needs Telinha: whoever shares and whoever watches.
 
 **1. Open the program**
 
-[Download the file](dist/Telinha-2.4.0.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
+[Download the file](dist/Telinha-2.4.1.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
 
 **2. Get into the same room**
 

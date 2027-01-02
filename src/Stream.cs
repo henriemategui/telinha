@@ -2,7 +2,7 @@ using System; using System.Collections.Generic; using System.Linq; using System.
 // My screen: captured and encoded once, sent to each viewer.
 sealed class Share : IDisposable {
   readonly Gpu g; readonly Encoder enc; readonly ISource cap; readonly List<Sending> to = new List<Sending>(); readonly Timer tune; int captured, made; readonly int max; int bits; public string Codec { get { return enc.Name; } } public event Action Ended; volatile bool stopped;
-  public PcSound Sound { get; private set; } Share heir; public readonly bool Cam, Alone; volatile bool over; public bool Over { get { return over; } } public string Problem { get { return cap.Problem; } }   // the camera goes without sound; "Alone" is the sound without a screen
+  public PcSound Sound { get; private set; } Share heir; public readonly bool Cam, Alone; volatile bool over; public bool Over { get { return over; } } public string Problem { get { return cap.Problem != "" ? cap.Problem : enc.Problem; } }   // the camera goes without sound; "Alone" is the sound without a screen
   delegate ISource Opener(Gpu g, Action<IntPtr, int, int, int, int> frame);
   public Share(IntPtr target, bool monitor, int maxHeight, int fps, bool everything, int only, Share old) : this((g, f) => new Capture(g, target, monitor, f), maxHeight, fps, everything, only, false, false, old) { }
   public static Share Camera(string id) { return new Share((g, f) => new Camera(g, id, f), 720, 30, false, 0, true, false, null); }
@@ -12,7 +12,7 @@ sealed class Share : IDisposable {
     Cam = camera; Alone = alone; g = new Gpu(); Encoder e = null; try { cap = open(g, delegate(IntPtr t, int tw, int th, int w, int h) { captured++; lock (look) { if (stopped) return; Marshal.AddRef(t); C.Free(ref last); last = t; lw = tw; lh = th; pw = w; ph = h; if (mirror != null) mirror(t, tw, th, w, h); } if (e == null || !Watched) return; if (!alone && bits < e.W * (double)e.H * fps * 0.03 && (captured & 1) == 0) return; e.Frame(t, tw, th, w, h, Clock.Now); }); } catch { g.Dispose(); throw; }   // on slow connections, fewer frames but sharper
     double k = maxHeight == 0 ? 1 : Math.Min(1, Math.Min(maxHeight / (double)cap.Height, maxHeight * 16 / 9.0 / cap.Width)); k = Math.Min(k, 4096.0 / Math.Max(cap.Width, cap.Height)); int ow = Math.Max(160, (int)(cap.Width * k)) + 1 & ~1, oh = Math.Max(128, (int)(cap.Height * k)) + 1 & ~1; max = (int)Math.Min(40e6, Math.Max(1.5e6, ow * (double)oh * fps * 0.13)); if (alone) max = 400000; bits = (int)Math.Min(max, 5e6);
     try { e = enc = new Encoder(g, ow, oh, fps, bits, delegate(byte[] d, bool full, long stamp) { made++; foreach (var s in All()) s.Frame(d, full, stamp, ow, oh); }); } catch { cap.Dispose(); g.Dispose(); throw; }
-    cap.Ended += delegate { over = true; var x = Ended; if (x != null) x(); }; cap.Start(fps);
+    enc.Changed = Nudge; cap.Ended += delegate { over = true; var x = Ended; if (x != null) x(); }; cap.Start(fps);
     if (!camera) { Func<bool> wanted = delegate { return Watched; }; PcSound.Packet send = delegate(byte[] now, byte[] before, uint number, bool last) { foreach (var s in All()) s.Sound(now, before, number, last); }; if (old == null) Sound = new PcSound(everything, only, wanted, send); else { old.Sound.Choose(everything, only); Take(old); Sound = old.Sound; old.Sound = null; Sound.Aim(wanted, send); } }
     tune = new Timer(delegate { Tune(); }, null, 200, 200);
   }
@@ -28,7 +28,7 @@ sealed class Share : IDisposable {
 #if TEST
   public string Count() { return "captados " + captured + " descartados " + enc.Dropped + " codificados " + made; }
 #endif
-  public string Describe(ref long last) { var l = All(); long n = l.Sum(s => s.Bytes), was = last; last = n; return ((n - was) * 8 / 1e6).ToString("0.0") + " Mbps, " + l.Count(s => s.Link.Connected) + Room.T(" assistindo", " watching") + ", " + enc.Name + (enc.Pieces > 0 ? " [" + enc.Pieces + "]" : ""); } public int Bits { get { return bits; } } public Sending First { get { return All().FirstOrDefault(); } }
+  public string Describe(ref long last) { var l = All(); long n = l.Sum(s => s.Bytes), was = last; last = n; return ((n - was) * 8 / 1e6).ToString("0.0") + " Mbps, " + l.Count(s => s.Link.Connected) + Room.T(" assistindo", " watching") + ", " + enc.Name + (enc.Pieces > 0 ? " [" + enc.Pieces + "]" : ""); } public string Why { get { return enc.Why; } } public int Bits { get { return bits; } } public Sending First { get { return All().FirstOrDefault(); } }
   public void Dispose() { if (stopped) return; stopped = true; if (Sound != null) Sound.Dispose(); tune.Dispose(); cap.Dispose(); enc.Dispose(); foreach (var s in All()) s.Dispose(); lock (look) { mirror = null; C.Free(ref last); } g.Dispose(); }
 }
 // Someone's screen: receive, decode, draw.

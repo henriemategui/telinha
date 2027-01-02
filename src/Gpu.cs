@@ -13,6 +13,8 @@ sealed unsafe class Gpu : IDisposable {
     var d = stackalloc uint[11]; d[0] = (uint)w; d[1] = (uint)h; d[2] = 1; d[3] = 1; d[4] = format; d[5] = 1; d[6] = 0; d[7] = 0; d[8] = bind; d[9] = 0; d[10] = 0;
     IntPtr t; C.Ok(C.Call(Device, 5, (IntPtr)d, IntPtr.Zero, (IntPtr)(&t)), "CreateTexture2D"); return t;
   }
+  // A copy the processor can read.
+  public IntPtr Readable(int w, int h, uint format) { var d = stackalloc uint[11]; d[0] = (uint)w; d[1] = (uint)h; d[2] = 1; d[3] = 1; d[4] = format; d[5] = 1; d[6] = 0; d[7] = 3; d[8] = 0; d[9] = 0x20000; d[10] = 0; IntPtr t; C.Ok(C.Call(Device, 5, (IntPtr)d, IntPtr.Zero, (IntPtr)(&t)), "CreateTexture2D"); return t; }
   public IntPtr SwapChain(IntPtr window, int w, int h) {
     var iid = new Guid("50c83a1c-e072-4c48-87b0-3630fa36a6d0"); IntPtr f, s; C.Ok(CreateDXGIFactory1(ref iid, out f), "CreateDXGIFactory1");
     var d = stackalloc uint[12]; d[0] = (uint)w; d[1] = (uint)h; d[2] = 87; d[3] = 0; d[4] = 1; d[5] = 0; d[6] = 0x20; d[7] = 2; d[8] = 0; d[9] = 4; d[10] = 0; d[11] = 0;
