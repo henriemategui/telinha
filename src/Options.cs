@@ -79,13 +79,10 @@ sealed unsafe partial class App {
       new Option(Way.Choice, "", () => HearCall, delegate { hear = Hear.Pc; prefs.Everything = true; prefs.Save(); heardNow(); }) { Tells = () => HearCallNote, Is = () => HearFor(shown()) == Hear.Pc && prefs.Everything },
       With(new Option(Way.Choice, "", () => HearThis, delegate { hear = Hear.Shown; heardNow(); }) { Tells = () => HearThisNote, Is = () => HearFor(shown()) == Hear.Shown }, () => IsWindowSource(shown())),
       Picker(f, heardNow));
-    f.Add("\uE790", () => T("Aparência", "Appearance"), () => T("As cores e o fundo da Telinha", "Telinha's colors and background"),
+    f.Add("\uE790", () => T("Aparência", "Appearance"), () => T("As cores da Telinha, só para você", "Telinha's colors, only for you"),
       open("\uE790", () => T("Tema", "Theme"), null, () => Look.Skin.Name, () => Skins().ToArray()),
       open("\uE706", () => T("Modo", "Mode"), null, () => Modes()[prefs.Theme], ModeList),
-      flip("\uE771", () => T("Enfeites no fundo", "Background drawings"), null, () => prefs.Charms, Charm2),
-      With(new Option(Way.Act, "\uE70F", () => T("Cores do tema", "Theme colors"), delegate { Shut(); Recolor(); }) { Tells = () => T("Abre ao lado, para você ver a mudança na hora.", "Opens to the side, so you see the change at once.") }, () => !Look.Contrast),
-      open("\uE8B9", () => T("Imagem de fundo", "Background image"), () => T("Uma imagem sua. Ninguém mais vê.", "A picture of yours. Nobody else sees it."), () => Art.On ? T("ligada", "on") : T("nenhuma", "none"), () => Art.On ? ArtList() : new[] { SoftMenu.Item(T("Escolher imagem", "Choose image"), delegate { AskArt(); }, false, "\uE8B9") }),
-      open("\uE72D", () => T("Trocar temas com amigos", "Share themes with friends"), null, null, ThemeFileList));
+      flip("\uE771", () => T("Enfeites no fundo", "Background drawings"), null, () => prefs.Charms, Charm2));
     f.Add("\uE713", () => T("Geral", "General"), () => T("O programa", "The program"),
       open(Icons.World, () => T("Idioma", "Language"), null, () => Language, Languages),
       flip("\uEA8F", () => T("Avisos sonoros", "Sound alerts"), () => T("Toca quando alguém entra, sai ou compartilha. Só você ouve.", "Plays when someone joins, leaves or shares. Only you hear it."), () => prefs.Sounds, delegate { prefs.Sounds = !prefs.Sounds; prefs.Save(); }),

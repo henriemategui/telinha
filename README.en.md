@@ -3,7 +3,7 @@
 <p align="center"><b>Share your screen with friends, straight from one PC to another (P2P).</b><br>Up to 60 FPS, with game sound, no account and no install.</p>
 <p align="center"><a href="README.md">Português</a> · English</p>
 
-### [⬇ Download for Windows (Telinha-2.5.0.exe)](dist/Telinha-2.5.0.exe?raw=true)
+### [⬇ Download for Windows (Telinha-2.6.0.exe)](dist/Telinha-2.6.0.exe?raw=true)
 
 Free · a single file under 1 MB · [got a virus warning?](#virus-warning)
 
@@ -40,19 +40,13 @@ A match of Elden Ring Nightreign as the viewer sees it, with the **Sakura** them
 
 Change it on the start screen or in **Settings** (⚙) in the room. Everyone sees the theme they picked, and the drawings can be turned off.
 
-**Custom image background:** in the theme menu, pick a picture from your PC (PNG or JPG) and adjust its position, size and blur. With a transparent background it stands wherever you like; any other picture fills the window. Each theme keeps its own, only on your PC.
-
-**Theme colors:** pick the background and button colors and see the result at once. Text adjusts by itself to stay readable.
-
-**Send your theme to friends:** **Export theme** saves a `.telinha` file with the colors, drawings, image and settings. Whoever gets it opens it with **Import theme**.
-
 ## How to use
 
 Everyone needs Telinha: whoever shares and whoever watches.
 
 **1. Open the program**
 
-[Download the file](dist/Telinha-2.5.0.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
+[Download the file](dist/Telinha-2.6.0.exe?raw=true), put it in a folder of its own and double-click it. If Windows says it doesn't recognize the program, first see [how to check the file](#virus-warning).
 
 **2. Get into the same room**
 

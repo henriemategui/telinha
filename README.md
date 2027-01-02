@@ -3,7 +3,7 @@
 <p align="center"><b>Compartilhar tela com os amigos, direto de um PC para o outro (P2P).</b><br>Até 60 FPS, com o som do jogo, sem conta e sem instalar.</p>
 <p align="center">Português · <a href="README.en.md">English</a></p>
 
-### [⬇ Baixar para Windows (Telinha-2.5.0.exe)](dist/Telinha-2.5.0.exe?raw=true)
+### [⬇ Baixar para Windows (Telinha-2.6.0.exe)](dist/Telinha-2.6.0.exe?raw=true)
 
 Grátis · um arquivo só, com menos de 1 MB · [apareceu um alerta de vírus?](#alerta-de-vírus)
 
@@ -38,19 +38,13 @@ Pétalas de **Sakura**, brilhos de **Lavanda**, folhas de **Menta**, nuvens de *
 
 Troque na tela inicial ou nas **Configurações** (⚙) da sala. Cada pessoa vê o tema que escolheu, e dá para desligar os enfeites.
 
-**Imagem de fundo personalizada:** no menu de temas, escolha uma imagem do seu PC (PNG ou JPG) e ajuste a posição, o tamanho e o desfoque. Com fundo transparente, ela fica em pé onde você quiser; outra imagem preenche a janela. Cada tema guarda a sua, só no seu PC.
-
-**Cores do tema:** escolha a cor do fundo e a dos botões vendo o resultado na hora. Os textos se ajustam sozinhos para continuar legíveis.
-
-**Mande seu tema para os amigos:** **Exportar tema** salva um arquivo `.telinha` com as cores, os enfeites, a imagem e os ajustes. Quem recebe abre em **Importar tema**.
-
 ## Como usar
 
 Todo mundo precisa da Telinha: quem mostra a tela e quem assiste.
 
 **1. Abra o programa**
 
-[Baixe o arquivo](dist/Telinha-2.5.0.exe?raw=true), coloque em uma pasta só dele e dê dois cliques. Se o Windows avisar que não conhece o programa, veja antes [como conferir o arquivo](#alerta-de-vírus).
+[Baixe o arquivo](dist/Telinha-2.6.0.exe?raw=true), coloque em uma pasta só dele e dê dois cliques. Se o Windows avisar que não conhece o programa, veja antes [como conferir o arquivo](#alerta-de-vírus).
 
 **2. Entre na mesma sala**
 
